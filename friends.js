@@ -301,10 +301,14 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
     inp.append(field, send); chat.append(inp);
     w.append(chat);
 
-    const start = el("button", "big", r.round && Date.parse(r.round.ends_at) > Date.now() ? "ادخل الاختبار الجاري" : "ابدأ اختبار جماعي");
+    const running = !!(r.round && r.round.started_at);
+    const start = el("button", "big", running ? "رجوع للاختبار" : "ابدأ اختبار جماعي");
     start.onclick = () => {
       if (r.round && r.round.waiting) { state.view = "waiting"; render(); return; }
-      if (r.round && r.round.ends_at && Date.parse(r.round.ends_at) > Date.now()) {
+      if (running) {
+        /* the paper may still be on the page behind the sheet: then just get out of the way */
+        const onPaper = window.MQ && MQ.state && MQ.state.quiz && MQ.state.quiz.room;
+        if (onPaper) { close(); return; }
         startTest({ chapterId: r.round.section, lessonId: r.round.lesson, no: r.round.no, ids: r.round.ids, part: r.round.part, parts: r.round.parts });
         return;
       }
@@ -322,11 +326,9 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
     return !!(root && getComputedStyle(root).display !== "none");
   }
   function pillTick() {
-    const r = state.room && state.room.round;
+    const r = state.room;
     let pill = document.getElementById("zmsf-pill");
-    if (!r || !r.ends_at || sheetOpen()) { if (pill) pill.remove(); return; }
-    const left = Math.max(0, Math.round((Date.parse(r.ends_at) - Date.now()) / 1000));
-    if (left <= 0) { if (pill) pill.remove(); return; }
+    if (!store.room || !r || sheetOpen()) { if (pill) pill.remove(); return; }
     if (!pill) {
       pill = document.createElement("button");
       pill.id = "zmsf-pill";
@@ -337,15 +339,23 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
       pill.onclick = function () { openRoom(); };
       document.body.appendChild(pill);
     }
-    const mm = String(Math.floor(left / 60)).padStart(2, "0");
-    const ss = String(left % 60).padStart(2, "0");
+    /* the room's own clock, the same number the room shows inside */
+    const left = r.paused ? (r.timer || 0) : Math.max(0, (r.timer || 0) - (Date.now() - (state.timerAt || Date.now())));
+    const mm = String(Math.floor(left / 60000)).padStart(2, "0");
+    const ss = String(Math.floor((left % 60000) / 1000)).padStart(2, "0");
+    const n = state.unread || 0;
+    const badge = n
+      ? '<span style="min-width:18px;height:18px;border-radius:9px;background:#e0b13a;color:#0f244d;font-weight:800;' +
+        'font-size:.68rem;display:inline-flex;align-items:center;justify-content:center;padding:0 5px">' + (n > 9 ? "+9" : String(n)) + '</span>'
+      : '';
     pill.innerHTML = '<span style="font-family:ui-monospace,Menlo,monospace;letter-spacing:.14em">' + esc(store.room) + '</span>' +
       '<span style="opacity:.5">·</span>' +
-      '<span style="font-family:ui-monospace,Menlo,monospace;font-weight:700">' + mm + ':' + ss + '</span>';
+      '<span style="font-family:ui-monospace,Menlo,monospace;font-weight:700">' + mm + ':' + ss + '</span>' + badge;
   }
 
   /* the pill opens the room he is already in, on whatever it is showing */
   async function openRoom() {
+    state.unread = 0;
     mount();
     const root = document.getElementById("zmsf-root");
     if (root) root.style.display = "flex";
@@ -353,6 +363,7 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
     if (state.watch) { clearInterval(state.watch); state.watch = null; }
     if (!store.room) { state.view = "home"; render(); return; }
     try { state.room = await api("state"); } catch (e) { state.view = "home"; render(); return; }
+    state.unread = 0;
     const rd = state.room && state.room.round;
     if (rd && rd.waiting) { state.view = "waiting"; state.sig = ""; render(); return; }
     if (rd && rd.started_at) {
@@ -487,7 +498,15 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
     /* every section loaded first: a paper is a list of ids, and a device that has not
        loaded the section behind an id would quietly drop that question */
     const go = function () {
-      MQ.roomtest.start(t.ids || [], { code: store.room, part: t.part || 1, parts: t.parts || 1, chapterId: t.chapterId, lessonId: t.lessonId });
+      MQ.roomtest.start(t.ids || [], { code: store.room, no: t.no, part: t.part || 1, parts: t.parts || 1, chapterId: t.chapterId, lessonId: t.lessonId });
+      /* back exactly where he stopped, not from the first question */
+      const saved = loadPaper(t.no, t.part || 1);
+      const q = window.MQ && MQ.state && MQ.state.quiz;
+      if (saved && q && q.questions.length) {
+        q.answers = saved.answers.slice(0, q.questions.length);
+        q.i = Math.max(0, Math.min(saved.i || 0, q.questions.length - 1));
+        try { MQ.render(); } catch (e) {}
+      }
       startPolling();
       if (!state.bar) state.bar = setInterval(barTick, 1000);
       barTick();
@@ -521,8 +540,27 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
     if (b) b.onclick = () => open();
   }
 
+  const PAPER = "zmsf.paper.v1";
+  function savePaper() {
+    try {
+      const q = window.MQ && MQ.state && MQ.state.quiz;
+      if (!q || !q.room || !store.room) return;
+      localStorage.setItem(PAPER, JSON.stringify({
+        code: store.room, no: q.room.no, part: q.room.part, i: q.i, answers: q.answers
+      }));
+    } catch (e) {}
+  }
+  function loadPaper(no, part) {
+    try {
+      const p = JSON.parse(localStorage.getItem(PAPER) || "null");
+      if (p && p.code === store.room && p.no === no && p.part === part && Array.isArray(p.answers)) return p;
+    } catch (e) {}
+    return null;
+  }
+
   async function onAnswer(q, ok) {
     if (!q) return;
+    savePaper();
     try { await api("answer", { qid: q.id, ok: !!ok }); } catch (e) { console.warn(e); }
   }
 
@@ -554,6 +592,7 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
     const t = state.test; if (!t || t.done) return;
     t.done = true;
     const correct = scoreOf(Q);
+    try { localStorage.removeItem(PAPER); } catch (e) {}
     const paint = () => setTimeout(() => paintResult(Q, correct), 40);
     Promise.resolve().then(() => poll()).then(paint)['catch'](paint);
     const host = !!((state.room && state.room.round && state.room.round.host));
@@ -586,7 +625,14 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
     try {
       const r = await api("state", { since: state.lastMsg });
       state.room = r; state.timerAt = Date.now();
-      if (r.messages && r.messages.length) { state.messages = state.messages.concat(r.messages).slice(-40); state.lastMsg = r.messages[r.messages.length - 1].id; }
+      if (r.messages && r.messages.length) {
+        state.messages = state.messages.concat(r.messages).slice(-40);
+        state.lastMsg = r.messages[r.messages.length - 1].id;
+        if (!sheetOpen() || state.view !== "session") {
+          const fresh = r.messages.filter((m) => !m.mine).length;
+          if (fresh) state.unread = (state.unread || 0) + fresh;
+        }
+      }
       if (r.round && r.round.waiting) {
         if (state.view === "session" || (state.view !== "waiting" && state.view !== "pick" && !state.test)) { state.view = "waiting"; state.sig = ""; render(); }
       } else if (r.round && (!state.test || r.round.part > state.test.part)) {
@@ -629,6 +675,8 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
   /* ---------- overlay mount ---------- */
   function mount() {
     if (!state.clock) state.clock = setInterval(tickClock, 1000);
+    if (!state.saver) state.saver = setInterval(savePaper, 2000);
+    if (!state.hideHooked) { state.hideHooked = 1; window.addEventListener("pagehide", savePaper); }
     if (document.getElementById("zmsf-root")) return;
     var st = document.createElement("style");
     st.id = "zmsf-css";
@@ -644,6 +692,7 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
   }
   function open() {
     if (state.watch) { clearInterval(state.watch); state.watch = null; }
+    state.unread = 0;
     mount();
     var root = document.getElementById("zmsf-root");
     root.style.display = "flex";
@@ -657,8 +706,7 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
     if (root) root.style.display = "none";
     document.documentElement.style.overflow = "";
     /* a running round keeps a slow watch alive so the clock can follow him out of the room */
-    var rd = state.room && state.room.round;
-    if (rd && rd.ends_at && Date.parse(rd.ends_at) > Date.now()) {
+    if (store.room) {
       state.watch = setInterval(function () { if (!document.hidden) poll(); }, 20000);
       pillTick();
     }
