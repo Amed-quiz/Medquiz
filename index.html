@@ -8588,7 +8588,7 @@ MQ.boot();
     h += '<button class="entry" data-eact="poster">' +
       '<span class="en-t">' + esc(window.MQ_POSTER.label || 'Posters') + '</span>' +
       '<span class="en-d">His own posters, one page per topic. Open one and read it at your own pace.</span>' +
-      '<span class="en-c">' + (window.MQ_POSTER.open ? '25 posters · open' : 'Not attached yet') + '</span></button>';
+      '<span class="en-c">' + (window.MQ_POSTER.open ? '34 posters · open' : 'Not attached yet') + '</span></button>';
     h += '<button class="entry" data-friends="1">' +
       '<span class="en-t">Study with friends</span>' +
       '<span class="en-d">A room with a code, a shared clock and a chat. Up to five seats, nobody has to give a name.</span>' +
@@ -9451,6 +9451,8 @@ MQ.boot();
      that topic are listed; anything not listed gets no button at all. */
   var SUB = {
     'p1-feeding-breast': 'p18',
+    'p1-feeding-artificial': 'p26',
+    'p1-feeding-weaning': 'p27',
     'p1-feeding-requirements': 'p19',
     'p1-nutrition-kwashiorkor': 'p20',
     'p1-nutrition-marasmus': 'p20',
@@ -9460,6 +9462,8 @@ MQ.boot();
     'p2-heme-bleeding': 'p04',
     'p2-heme-malignancy': 'p02',
     'p2-resp-wheezy': 'p01',
+    'p2-resp-noisy': 'p32',
+    'p2-resp-tb': 'p34',
     'p2-renal-agn': 'p06',
     'p2-endo-hypothyroid': 'p07',
     'p2-endo-t1dm': 'p08',
@@ -9592,7 +9596,7 @@ function c(){var c7=['tu5dCM4','x19nuv9iqvi','vNvOsfy','CwTOywK','Aw5PBwfS','uev
 <script>
 /* drop the cached question payloads once per bank revision, so a content fix reaches phones that already opened a section */
 (function () {
-  var REV = '104';
+  var REV = '105';
   try {
     if (localStorage.getItem('zms.bankrev') === REV) return;
     if (!window.caches) { localStorage.setItem('zms.bankrev', REV); return; }
@@ -11999,7 +12003,7 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
    round in progress is never interrupted - the button is offered instead. */
 (function () {
   'use strict';
-  var BUILD = 'zms56-v28';
+  var BUILD = 'zms56-v29';
   var KEY = 'zms56.autotake';
   var busy = false, checking = false, btn = null, label = null;
 
