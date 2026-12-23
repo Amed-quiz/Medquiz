@@ -1017,7 +1017,7 @@ html[data-theme="dark"] .note-list li.red{background:var(--bad-bg)}
 
 <footer class="foot">
   <div class="foot-in">
-    <div>ZMS 56 — Internal Medicine &amp; Pediatrics question bank. Everything stays on this device; your progress is saved in this browser only.</div>
+    <div>ZMS 56 — Internal Medicine &amp; Pediatrics question bank. Everything stays with your code; your answers and your progress come back on any device you enter it on.</div>
   </div>
 </footer>
 
@@ -3415,7 +3415,7 @@ MQ.boot();
       '<button class="btn btn-primary btn-sm" data-resume="go">Carry on from question ' + (saved.i + 1) + '</button>' +
       '<button class="btn btn-ghost btn-sm" data-resume="dismiss">Start from the beginning</button>' +
       '</div>' +
-      '<p class="resume-note">Saved in this browser on this device.</p>';
+      '<p class="resume-note">Saved to your code, so it comes back on any device.</p>';
     app.insertBefore(bar, app.firstChild);
   }
 
@@ -6610,7 +6610,7 @@ MQ.boot();
       '<span class="sep">/</span><span class="here">Study checklist</span></nav>';
     h += '<h1>Study checklist \u2014 ' + esc(sec.name) + '</h1>';
     h += '<p class="hint" style="margin-top:-6px;margin-bottom:16px">One row per lesson, in chapter order. ' +
-      'Revision is yours to tick; MCQs and Written tick themselves from what you have answered on this device.</p>';
+      'Revision is yours to tick; MCQs and Written tick themselves from what you have answered on your code.</p>';
 
     h += '<section class="plan-sum">';
     h += '<div class="plan-sum-grid">';
@@ -7377,7 +7377,7 @@ MQ.boot();
   /* ---- progress kept in the cloud, by code ---- */
   var restored = false;
   function restoreProgress() {
-    if (restored || !window.__MQ_LOAD) return;
+    if (restored || !window.__MQ_LOAD || window.ZMS_SYNC) return;   /* the sync block owns the restore now */
     restored = true;
     window.__MQ_LOAD().then(function (rows) {
       if (!rows || !rows.length) return;
@@ -7994,11 +7994,11 @@ MQ.boot();
     var h = MQ.crumbs([{ label: 'Home', go: '#/' }, { label: 'تقدمي' }]);
     h += '<h1>تقدمي</h1>';
     h += '<div class="panel" style="margin:14px 0 16px"><h3 style="margin:0 0 6px">كودك وتقدمك</h3>' +
-      '<p class="hint" style="margin:0 0 10px">الكود اللي بيتحسب بيه إجاباتك في إحصائيات الموقع. مش بيحفظ تقدمك، وتقدمك على الجهاز ده بس.</p>' +
+      '<p class="hint" style="margin:0 0 10px">الكود ده هو حسابك. إجاباتك وأخطاؤك والشيك ليست والخطة كلهم محفوظين باسمه، ولو دخلت من جهاز تاني بنفس الكود هيرجعوا.</p>' +
       '<div style="font-family:ui-monospace,monospace;font-size:1.2rem;font-weight:700;letter-spacing:1.5px">' + esc(window.__MQ_CODE ? window.__MQ_CODE() : '') + '</div>' +
       '<div class="btn-row" style="margin-top:10px"><button class="btn btn-outline btn-sm" data-cact="copy">انسخ الكود</button>' +
       '<button class="btn btn-ghost btn-sm" data-cact="old">عندي كود قديم</button></div></div>';
-    h += '<p class="hint" style="margin-top:-6px;margin-bottom:16px">كل ده محفوظ في المتصفح على الجهاز ده بس.</p>';
+    h += '<p class="hint" style="margin-top:-6px;margin-bottom:16px">كل ده محفوظ باسم كودك، وبيترجع على أي جهاز تدخل عليه بنفس الكود.</p>';
     h += '<div class="stat-row">';
     h += '<div class="stat"><b>' + n + '</b><span>سؤال اتجاوب</span></div>';
     h += '<div class="stat"><b>' + pct + '%</b><span>إجابات صح</span></div>';
@@ -8051,7 +8051,7 @@ MQ.boot();
       '<h2 style="margin:0 0 6px;font-size:1.15rem">ده كودك على الموقع</h2>' +
       '<p style="margin:0 0 14px;font-size:.88rem;line-height:1.6;color:#5b6b86">مفيش اسم ولا رقم ولا إيميل. الكود بيتبعت مع كل إجابة، عشان إجاباتك تتحسب مرة واحدة حتى لو فتحت من أكتر من جهاز.</p>' +
       '<div style="font-family:ui-monospace,monospace;font-size:1.4rem;font-weight:700;letter-spacing:2px;background:#eef3fb;border:1px dashed #9db4d8;border-radius:12px;padding:14px">' + esc(code) + '</div>' +
-      '<p style="margin:12px 0 16px;font-size:.76rem;line-height:1.5;color:#8b98ad">بيخص الإحصائيات بس. تقدمك محفوظ على الجهاز ده لوحده، ولو مسحت بيانات المتصفح بيتغيّر الكود.</p>' +
+      '<p style="margin:12px 0 16px;font-size:.76rem;line-height:1.5;color:#8b98ad">احفظه. تقدمك كله بيتحفظ باسم الكود ده، فلو دخلت من جهاز تاني بنفس الكود هيرجع. لو مسحت بيانات المتصفح بيتغيّر الكود، فاحتفظ بالكود ده.</p>' +
       '<button class="btn btn-primary btn-block" data-cact="ok">تمام، ابدأ</button>' +
       '<button class="btn btn-outline btn-block" style="margin-top:8px" data-cact="old">عندي كود قديم</button></div>';
     document.body.appendChild(d);
@@ -11996,7 +11996,7 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
    running, and losing that would be worse than one more minute of the old build. */
 (function () {
   'use strict';
-  var BUILD = 'zms56-v23';
+  var BUILD = 'zms56-v24';
   var checking = false;
   var bar = null;
 
@@ -12066,6 +12066,433 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
   window.addEventListener('online', check);
 })();
 </script>
+<script>
+/* ============================================================
+ MedQuiz — the code is the account.
+ A student's code already carries their answers on the server
+ (zms_progress via zms_load/zms_save). This block makes the code
+ carry the rest of the state too: the answered map, the wrong
+ queue, the checklist, the plan ticks, the bookmarks, the End
+ module ticks and plan, the paper results, the streak, the
+ resume place and the per-answer record.
+
+ Shape: one snapshot per code, a small JSON of parts, each part
+ stamped with the time it last changed. The snapshot rides the
+ same two RPCs the app already uses, under a sibling code
+ "<CODE>~S", split into rows because that is the only storage
+ the client can read back. Nothing new is deployed, no answer
+ row is touched, and a device running an older build never sees
+ these rows (they are under another code).
+
+ Latest wins per part, and the parts that are sets are unioned
+ on the way in, so a device that was offline does not wipe what
+ the other one did. One code maps to one state: if the code on
+ this device is not the one the stored state belongs to, the
+ stored state is dropped before anything is pulled.
+ ============================================================ */
+(function () {
+  'use strict';
+
+  var BASE = 'https://qcyorlpdqaupfznlmqjg.supabase.co/rest/v1';
+  var KEY = 'sb_publishable_7A3mc3Mu-zMeaEIh9m2o-g_jgosynkH';
+  var OWNER = 'zms.sync.owner.v1', META = 'zms.sync.meta.v1', VER = 'zms.sync.ver.v1';
+  var SAY = 'zms.sync.say.v1', RELOADED = 'zms.sync.reloaded.v1';
+  var HDR = '~S1|', CHUNK = 15000, CAP = 200000, LOGWIRE = 800;
+
+  /* every key that is a student's own data, with how it merges */
+  var PARTS = {
+    'medquiz.me.v1': 'me',
+    'medquiz.done.v1': 'deep',
+    'medquiz.plan.v1': 'deep',
+    'medquiz.wrong.v1': 'byat',
+    'medquiz.hard.v1': 'deep',
+    'medquiz.answers.v1': 'log',
+    'medquiz.streak.v1': 'maxday',
+    'medquiz.where.v1': 'byat',
+    'medquiz.endcheck.v1': 'deep',
+    'medquiz.endplan.v1': 'lww',
+    'medquiz.endplan.days.v1': 'deep',
+    'medquiz.endplan.targets.v1': 'lww',
+    'medquiz.endplan.pull.v1': 'arr',
+    'medquiz.modules.v1': 'deep',
+    'medquiz.endtests.v1': 'deep',
+    'medquiz.finals.v1': 'deep',
+    'medquiz.room.name.v1': 'lww'
+  };
+
+  function ls(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  function jget(k) { try { var v = ls(k); return v == null ? null : JSON.parse(v); } catch (e) { return null; } }
+  function jset(k, v) { return lsSet(k, JSON.stringify(v)); }
+  function code() { try { return String((window.__MQ_CODE && window.__MQ_CODE()) || '').toUpperCase(); } catch (e) { return ''; } }
+  function store() { return code() + '~S'; }
+  function isObj(v) { return v && typeof v === 'object' && !(v instanceof Array); }
+
+  function rpc(fn, body) {
+    return fetch(BASE + '/rpc/' + fn, {
+      method: 'POST', keepalive: true,
+      headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      if (!r.ok) throw new Error('http ' + r.status);
+      return r.text();
+    }).then(function (t) {
+      if (!t) return null;                      /* zms_save answers 204 with no body */
+      try { return JSON.parse(t); } catch (e) { return null; }
+    });
+  }
+
+  /* ---------------- merging ---------------- */
+  function deep(a, b) {
+    if (!isObj(a)) return b;
+    if (!isObj(b)) return b;
+    var out = {}, k;
+    for (k in a) if (Object.prototype.hasOwnProperty.call(a, k)) out[k] = a[k];
+    for (k in b) if (Object.prototype.hasOwnProperty.call(b, k)) {
+      out[k] = isObj(out[k]) && isObj(b[k]) ? deep(out[k], b[k]) : b[k];
+    }
+    return out;
+  }
+  function byAt(a, b) {
+    if (!isObj(a)) return b;
+    if (!isObj(b)) return b;
+    var out = {}, k;
+    for (k in a) if (Object.prototype.hasOwnProperty.call(a, k)) out[k] = a[k];
+    for (k in b) if (Object.prototype.hasOwnProperty.call(b, k)) {
+      var x = out[k], y = b[k];
+      if (!isObj(x) || !isObj(y)) { out[k] = y; continue; }
+      var tx = Date.parse(x.at || x.due || 0) || 0, ty = Date.parse(y.at || y.due || 0) || 0;
+      out[k] = ty >= tx ? y : x;
+    }
+    return out;
+  }
+  function meMerge(a, b) {
+    var out = deep(isObj(a) ? a : {}, isObj(b) ? b : {});
+    if (isObj(a) && isObj(b) && isObj(a.ans) && isObj(b.ans)) out.ans = deep(a.ans, b.ans);
+    return out;
+  }
+  function logMerge(a, b) {
+    var seen = {}, out = [];
+    ([]).concat(a instanceof Array ? a : [], b instanceof Array ? b : []).forEach(function (e) {
+      if (!e || !e.q) return;
+      var k = e.q + '|' + (e.t || '') + '|' + (e.o || '');
+      if (seen[k]) return;
+      seen[k] = 1; out.push(e);
+    });
+    out.sort(function (x, y) { return String(x.t || '').localeCompare(String(y.t || '')); });
+    return out.slice(-3000);
+  }
+  function maxDay(a, b) {
+    var out = { days: {} }, k;
+    [a, b].forEach(function (v) {
+      var d = (v && isObj(v.days)) ? v.days : {};
+      for (k in d) if (Object.prototype.hasOwnProperty.call(d, k)) out.days[k] = Math.max(out.days[k] || 0, +d[k] || 0);
+    });
+    return out;
+  }
+  function arrMerge(a, b) {
+    var seen = {}, out = [];
+    ([]).concat(a instanceof Array ? a : [], b instanceof Array ? b : []).forEach(function (e) {
+      if (!e) return;
+      var k = String(e.id || '') + '|' + String(e.from == null ? '' : e.from) + '|' + String(e.to == null ? '' : e.to);
+      if (seen[k]) return;
+      seen[k] = 1; out.push(e);
+    });
+    return out;
+  }
+  function merge(kind, a, b) {
+    if (b === null || b === undefined) return a;
+    if (a === null || a === undefined) return b;
+    if (kind === 'deep') return deep(a, b);
+    if (kind === 'byat') return byAt(a, b);
+    if (kind === 'me') return meMerge(a, b);
+    if (kind === 'log') return logMerge(a, b);
+    if (kind === 'maxday') return maxDay(a, b);
+    if (kind === 'arr') return arrMerge(a, b);
+    return b;
+  }
+
+  /* ---------------- one code, one state ---------------- */
+  var applying = false;
+  function resetParts() {
+    Object.keys(PARTS).forEach(function (k) { lsDel(k); });
+    lsDel(META); lsDel(VER);
+  }
+  function own(c) {
+    var prev = ls(OWNER);
+    if (prev && prev !== c) resetParts();     /* a different student's code: never merge */
+    lsSet(OWNER, c);
+  }
+
+  /* ---------------- pull ---------------- */
+  function snapshot() {
+    var meta = jget(META) || {}, out = {}, n = 0;
+    Object.keys(PARTS).forEach(function (k) {
+      var raw = ls(k);
+      if (raw === null) return;
+      var v = null;
+      try { v = JSON.parse(raw); } catch (e) { v = { __raw: raw }; }   /* a plain string, like the room name */
+      out[k] = { t: meta[k] || 0, d: v };
+      n++;
+    });
+    return { v: 1, p: out, n: n };
+  }
+
+  function applyRemote(doc) {
+    if (!isObj(doc) || !isObj(doc.p)) return 0;
+    var meta = jget(META) || {}, changed = 0, keys = 0;
+    Object.keys(doc.p).forEach(function (k) {
+      if (!PARTS[k]) return;
+      var part = doc.p[k];
+      if (!isObj(part)) return;
+      var mine = jget(k), mineT = meta[k] || 0, theirsT = +part.t || 0;
+      if (mine === null && ls(k) !== null) mine = { __raw: ls(k) };
+      if (mine !== null && theirsT <= mineT) return;
+      var next = merge(PARTS[k], mine, part.d);
+      if (next && typeof next === 'object' && typeof next.__raw === 'string') lsSet(k, next.__raw);
+      else jset(k, next);
+      meta[k] = theirsT;
+      changed++; keys++;
+    });
+    if (keys) jset(META, meta);
+    return changed;
+  }
+
+  function pullState() {
+    return rpc('zms_load', { p_code: store() }).then(function (rows) {
+      var groups = {}, best = -1;
+      (rows || []).forEach(function (r) {
+        var q = String((r && r.qid) || '');
+        if (q.indexOf(HDR) !== 0) return;
+        var rest = q.slice(HDR.length), a = rest.indexOf('|'), b = rest.indexOf('|', a + 1), c = rest.indexOf('|', b + 1);
+        if (a < 0 || b < 0 || c < 0) return;
+        var ver = +rest.slice(0, a), i = +rest.slice(a + 1, b), total = +rest.slice(b + 1, c);
+        var body = rest.slice(c + 1);
+        if (!ver || !total || i < 0 || i >= total) return;
+        var g = groups[ver] || (groups[ver] = { total: total, got: {}, n: 0 });
+        if (g.got[i] !== undefined) return;
+        g.got[i] = body; g.n++;
+        if (ver > best) best = ver;
+      });
+      if (best < 0) return 0;
+      var g = groups[best], buf = '';
+      if (!g || g.n !== g.total) return 0;
+      for (var i = 0; i < g.total; i++) buf += (g.got[i] || '');
+      var doc = null;
+      try { doc = JSON.parse(buf); } catch (e) { return 0; }
+      var n = applyRemote(doc);
+      lsSet(VER, String(Math.max(+ls(VER) || 0, best)));
+      return n;
+    })['catch'](function () { return 0; });
+  }
+
+  /* ---------------- push ---------------- */
+  var pending = false, timer = null, busy = false;
+  function schedule() {
+    if (applying) return;
+    pending = true;
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(flush, 1500);
+  }
+  function flush() {
+    if (busy || !pending) return;
+    var c = code();
+    if (!c) return;
+    pending = false;
+    var doc = snapshot();
+    if (!doc.n) return;
+    var wire = JSON.parse(JSON.stringify(doc));
+    if (wire.p['medquiz.answers.v1'] && wire.p['medquiz.answers.v1'].d instanceof Array) {
+      wire.p['medquiz.answers.v1'].d = wire.p['medquiz.answers.v1'].d.slice(-LOGWIRE);
+    }
+    var text = JSON.stringify(wire);
+    if (text.length > CAP) {
+      delete wire.p['medquiz.answers.v1'];
+      text = JSON.stringify(wire);
+    }
+    if (text.length > CAP) {
+      delete wire.p['medquiz.where.v1'];
+      text = JSON.stringify(wire);
+    }
+    if (text.length > CAP) return;
+    var ver = Math.max(Date.now(), (+ls(VER) || 0) + 1);
+    var total = Math.ceil(text.length / CHUNK) || 1;
+    busy = true;
+    var chain = Promise.resolve();
+    for (var i = 0; i < total; i++) {
+      (function (i) {
+        chain = chain.then(function () {
+          return rpc('zms_save', { p_code: store(), p_qid: HDR + ver + '|' + i + '|' + total + '|' + text.slice(i * CHUNK, (i + 1) * CHUNK), p_ok: true });
+        });
+      })(i);
+    }
+    chain.then(function () { lsSet(VER, String(ver)); busy = false; })['catch'](function () { busy = false; pending = true; });
+  }
+
+  /* ---------------- answers: the rows the server already has ---------------- */
+  function rebuildAnswers() {
+    return rpc('zms_load', { p_code: code() }).then(function (rows) {
+      if (!rows || !rows.length) return 0;
+      var me = jget('medquiz.me.v1') || { v: 1, name: '', verse: 0, skip: 0, ans: {} };
+      if (!isObj(me.ans)) me.ans = {};
+      var done = jget('medquiz.done.v1') || { mcq: {}, written: {} };
+      if (!isObj(done.mcq)) done.mcq = {};
+      if (!isObj(done.written)) done.written = {};
+      var wrong = jget('medquiz.wrong.v1') || {};
+      if (!isObj(wrong)) wrong = {};
+      var n = 0, w = 0, now = new Date().toISOString();
+      rows.forEach(function (r) {
+        var q = String((r && r.qid) || '');
+        if (!q || q.indexOf('~') === 0) return;      /* never a question id */
+        var ok = !!r.ok;
+        if (!(q in me.ans)) { me.ans[q] = ok ? 1 : 0; n++; }
+        if (!done.mcq[q]) done.mcq[q] = 1;
+        if (!ok && !wrong[q]) {
+          wrong[q] = { step: 0, due: now, at: now };
+          w++;
+        }
+      });
+      if (n || w) {
+        jset('medquiz.me.v1', me);
+        jset('medquiz.done.v1', done);
+        if (w) jset('medquiz.wrong.v1', wrong);
+      }
+      return { ans: n, wrong: w };
+    })['catch'](function () { return { ans: 0, wrong: 0 }; });
+  }
+
+  /* ---------------- every answer also reaches zms_progress ---------------- */
+  function hookLog() {
+    var orig = window.__MQ_LOG;
+    if (typeof orig !== 'function' || orig.__zmsSync) return;
+    var wrapped = function (qid, sid, ok) {
+      try {
+        if (qid && String(qid).charAt(0) !== '@' && window.__MQ_SAVE) window.__MQ_SAVE(qid, !!ok);
+      } catch (e) {}
+      return orig.apply(this, arguments);
+    };
+    wrapped.__zmsSync = 1;
+    window.__MQ_LOG = wrapped;
+  }
+
+  /* ---------------- watch the writes ---------------- */
+  function hookStorage() {
+    try {
+      var proto = window.Storage && window.Storage.prototype;
+      if (!proto || typeof proto.setItem !== 'function' || proto.setItem.__zmsSync) return;
+      var prev = proto.setItem;
+      var patched = function (k, v) {
+        var out = prev.apply(this, arguments);
+        try { if (PARTS[k] && !applying) { var m = jget(META) || {}; m[k] = Date.now(); jset(META, m); schedule(); } } catch (e) {}
+        return out;
+      };
+      patched.__zmsSync = 1;
+      proto.setItem = patched;
+    } catch (e) {}
+  }
+
+  /* entering a different code drops the state that belonged to the old one,
+     so two students never share a device's progress */
+  function hookSetCode() {
+    var orig = window.__MQ_SET_CODE;
+    if (typeof orig !== 'function' || orig.__zmsSync) return;
+    var wrapped = function (v) {
+      var before = code();
+      var ok = orig.apply(this, arguments);
+      try {
+        if (ok && code() && code() !== before) { resetParts(); lsSet(OWNER, code()); }
+      } catch (e) {}
+      return ok;
+    };
+    wrapped.__zmsSync = 1;
+    window.__MQ_SET_CODE = wrapped;
+  }
+
+  /* one short line, and nothing at all when there was nothing to bring back */
+  function say() {
+    var raw = null;
+    try { raw = sessionStorage.getItem(SAY); } catch (e) { return; }
+    if (!raw) return;
+    try { sessionStorage.removeItem(SAY); } catch (e) {}
+    var d = null;
+    try { d = JSON.parse(raw); } catch (e) { return; }
+    var q = (d && d.q) || 0, m = (d && d.m) || 0, line = '';
+    if (q && m) line = 'رجعتلك ' + q + ' سؤال و' + m + ' علامة من كودك';
+    else if (q) line = 'رجعتلك ' + q + ' سؤال من كودك';
+    else if (m) line = 'رجعتلك ' + m + ' علامة من كودك';
+    if (!line) return;
+    setTimeout(function () { try { if (window.MQ && window.MQ.toast) window.MQ.toast(line); } catch (e) {} }, 1400);
+  }
+
+  /* ---------------- run once per page ---------------- */
+  var ran = false;
+  function boot() {
+    if (ran) return;
+    var c = code();
+    if (!c || !window.MQ || typeof window.MQ.render !== 'function') return;
+    ran = true;
+    own(c);
+    hookStorage();
+    hookLog();
+    hookSetCode();
+    applying = true;
+    say();                                     /* the line the last restore asked for */
+    var before = snapshot();
+    pullState()
+      .then(rebuildAnswers)
+      .then(function (got) {
+        applying = false;
+        var after = snapshot(), keys = 0;
+        Object.keys(after.p).forEach(function (k) {
+          if (JSON.stringify(before.p[k] || null) !== JSON.stringify(after.p[k])) keys++;
+        });
+        var q = (got && got.ans) || 0, m = keys + ((got && got.wrong) || 0);
+        if (!q && !m) return;
+        try { sessionStorage.setItem(SAY, JSON.stringify({ q: q, m: m })); } catch (e) {}
+        /* the app's own modules read their state once, at load: a restore that
+           lands after that needs one clean reload, and only one */
+        var again = false;
+        try { again = sessionStorage.getItem(RELOADED) === '1'; } catch (e) {}
+        if (!again) {
+          try { sessionStorage.setItem(RELOADED, '1'); } catch (e) {}
+          try { location.reload(); } catch (e) {}
+          return;
+        }
+        try { sessionStorage.removeItem(RELOADED); } catch (e) {}
+        try { window.MQ.render(); } catch (e) {}
+        say();
+        schedule();
+      })['catch'](function () { applying = false; });
+  }
+
+  var tries = 0;
+  var t = setInterval(function () {
+    tries++;
+    boot();
+    if (ran || tries > 100) clearInterval(t);
+  }, 300);
+  setTimeout(boot, 60);
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { if (pending) { if (timer) clearTimeout(timer); flush(); } }
+    else boot();
+  });
+  window.addEventListener('pagehide', function () { if (pending) { if (timer) clearTimeout(timer); flush(); } });
+  window.addEventListener('online', function () { if (pending) { if (timer) clearTimeout(timer); flush(); } });
+
+  /* a write that lands while a push is in flight, or a chain that dies
+     quietly, must not strand the state: sweep every 20 seconds */
+  setInterval(function () { if (pending) flush(); }, 20000);
+
+  window.ZMS_SYNC = {
+    pull: pullState, push: function () { pending = true; flush(); }, snapshot: snapshot,
+    code: code, store: store, parts: PARTS,
+    debug: function () { return { busy: busy, pending: pending, applying: applying, ran: ran }; }
+  };
+})();
+</script>
+
 </body>
 
 
