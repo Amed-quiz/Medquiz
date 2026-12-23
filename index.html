@@ -2051,7 +2051,7 @@ window.MQ_POSTER = window.MQ_POSTER || {
         html = MQ.signs.render(r);
       } else if (r[0] === 'module' && MQ.module) {
         html = MQ.module.render(r);
-      } else if (r[0] === 'final' && MQ.module) {
+      } else if ((r[0] === 'final' || r[0] === 'endtest') && MQ.module) {
         html = MQ.module.render(r);
       } else if (r[0] === 'end' && MQ.endmodule) {
         if (MQ.endmodule.isLoaded && !MQ.endmodule.isLoaded()) {
@@ -4811,6 +4811,7 @@ MQ.boot();
 
   var KIND = {
     model: { key: 'model', LS: 'medquiz.modules.v1', groups: MODELS, path: 'module' },
+    end: { key: 'end', LS: 'medquiz.endtests.v1', groups: {}, path: 'endtest' },
     final: { key: 'final', LS: 'medquiz.finals.v1', groups: FINALS, path: 'final' }
   };
 
@@ -5379,6 +5380,7 @@ MQ.boot();
     storeFor(r.kind).results[keyOf(r.gid, r.mod)] = res;
     delete storeFor(r.kind).live[keyOf(r.gid, r.mod)];
     save(r.kind);
+    if (r.kind === 'end' && endNext(r.gid, r.mod)) return;
 
     MQ.toast(auto ? 'Time is up — the exam was submitted.' : 'Submitted.');
     var route = S.route || [];
@@ -5420,6 +5422,7 @@ MQ.boot();
   }
 
   function tagFor(kind, mod) {
+    if (kind === 'end') return 'Test · part ' + mod;
     return kind === 'final' ? 'Final exam · Model ' + mod : 'Model ' + mod;
   }
 
@@ -5584,6 +5587,7 @@ MQ.boot();
       { label: 'Model ' + mod }
     ]);
 
+    if (kind === 'end') h = crumbs([{ label: 'Home', go: '#/' }, { label: 'End module', go: '#/end' }, { label: 'Paediatric', go: '#/end/paed' }, { label: 'Part ' + mod }]);
     h += '<div class="mod-bar' + (isFinal ? ' fx-bar' : '') + '">';
     h += '<div class="mod-bar-l"><span class="mod-tag">' + esc(tagFor(kind, mod)) + '</span><span class="mod-bar-n">' + esc(g.name) + '</span></div>';
     h += '<div class="mod-bar-r"><span class="mod-clock-lbl">Time left</span>' +
@@ -5790,7 +5794,72 @@ MQ.boot();
     return h;
   }
 
+  /* ---- an End module test: a list of questions, the same runner ---- */
+  function endPending(key) {
+    try { return (window.MQ_ENDTEST && MQ_ENDTEST.part) ? MQ_ENDTEST.part(key) : null; } catch (e) { return null; }
+  }
+  function endGroup(p, key, mod) {
+    var ids = (p.parts && p.parts[mod]) || [];
+    var mins = (p.mins && p.mins[mod]) || Math.max(5, ids.length);
+    return { id: key, name: p.title, note: '', sections: ['pediatrics-1'], minutes: mins, count: ids.length };
+  }
+  function startEndItems(key, mod) {
+    var p = endPending(key);
+    if (!p || !p.parts || !p.parts[mod]) return null;
+    var g = endGroup(p, key, mod);
+    run = {
+      kind: 'end', gid: key, mod: mod, g: g, gen: 'end-' + (p.at || 1),
+      items: p.parts[mod].map(function (id) { return { t: 'mcq', id: id }; }),
+      i: 0, answers: {}, texts: {}, flags: {},
+      endTs: Date.now() + g.minutes * 60000, started: Date.now()
+    };
+    confirming = false;
+    persistRun(true);
+    ensureTick();
+    return run;
+  }
+  function endNext(key, mod) {
+    var p = endPending(key);
+    if (!p || !p.parts || !p.parts.B || mod !== 'A') return false;
+    location.hash = '#/endtest/' + key + '/B';
+    return true;
+  }
+  function renderEndReady(key, mod) {
+    var p = endPending(key);
+    if (!p) return notFound();
+    var g = endGroup(p, key, mod);
+    var ids = (p.parts && p.parts[mod]) || [];
+    var comp = composition(ids);
+    var h = crumbs([{ label: 'Home', go: '#/' }, { label: 'End module', go: '#/end' }, { label: 'Paediatric', go: '#/end/paed' }, { label: esc(p.title) }]);
+    h += '<h1>' + esc(p.title) + (p.parts.B ? ' — part ' + mod : '') + '</h1>';
+    h += '<p class="hint" style="margin-top:-6px;margin-bottom:16px">' + ids.length + ' MCQs · ' + esc(compPhrase(comp.cats)) + ' · ' + timeText(g.minutes) + ' · ' + comp.chapters + ' chapters</p>';
+    h += '<div class="panel"><div class="panel-head"><h3>Before you begin</h3></div><ul class="mod-rules">';
+    h += '<li>The clock starts when you press Begin and keeps running if you leave the page. At zero the paper is submitted by itself.</li>';
+    h += '<li>Move between questions with Previous and Next, or tap a number in the grid. Flag anything you want to come back to.</li>';
+    h += '<li>No answer or explanation is shown while the paper runs. The score and a review of every question come after you submit.</li>';
+    h += '<li>Every MCQ you answer still counts towards Questions you got wrong.</li>';
+    if (p.parts.B) h += '<li>' + (mod === 'B' ? 'This is part B of 2.' : 'Part B opens by itself when this part is handed in or its clock runs out.') + '</li>';
+    h += '</ul><div class="btn-row" style="margin-top:14px">';
+    h += '<button class="btn btn-primary" data-mod="begin" data-g="' + esc(key) + '" data-m="' + mod + '">Begin — ' + timeText(g.minutes) + '</button>';
+    h += '<button class="btn btn-ghost" data-go="#/end/paed/questions">Back</button>';
+    h += '</div></div>';
+    return h;
+  }
+  function renderEndTest(r) {
+    var key = r[1] || '';
+    var mod = r[2] ? String(r[2]).toUpperCase() : 'A';
+    var p = endPending(key);
+    if (!p) return notFound();
+    if (run && run.kind === 'end' && run.gid === key && run.mod === mod) return renderRun();
+    var live = getLive('end', key, mod);
+    if (live) { startEndItems(key, mod); return renderRun(); }
+    var res = getResult('end', key, mod);
+    if (res) return renderResult('end', endGroup(p, key, mod), mod, res);
+    return renderEndReady(key, mod);
+  }
+
   function render(r) {
+    if (r[0] === 'endtest') return renderEndTest(r);
     var kind = r[0] === 'final' ? 'final' : 'model';
     var g = KIND[kind].groups[r[1]];
     if (!g) return notFound();
@@ -5814,7 +5883,7 @@ MQ.boot();
   /* ---------------- events ---------------- */
   function kindOfRoute() {
     var r = S.route || [];
-    return r[0] === 'final' ? 'final' : 'model';
+    return r[0] === 'final' ? 'final' : (r[0] === 'endtest' ? 'end' : 'model');
   }
 
   function rerender(keepScroll) {
@@ -5837,7 +5906,8 @@ MQ.boot();
       var live = getLive(kind, gid, mod);
       var pp = storeFor(kind).papers[gid];
       var resuming = !!(live && pp && live.gen === pp.gen);
-      startRun(kind, gid, mod, resuming);
+      if (kind === 'end') startEndItems(gid, mod);
+      else startRun(kind, gid, mod, resuming);
       if (route[0] === KIND[kind].path && route[1] === gid && route[2] === mod) rerender(false);
       else location.hash = '#/' + KIND[kind].path + '/' + gid + '/' + mod;
       return;
@@ -8775,11 +8845,6 @@ MQ.boot();
       h += '<div class="note bad" style="margin:12px 0">The bank changed after this section was built: expected ' + EXPECTED + ' questions and found ' + n + '. It needs re-checking.</div>';
     }
 
-    h += '<div class="mq-field" style="margin:16px 0 12px"><span class="mq-lab">Questions in the session</span><div class="mq-seg">';
-    [[10, '10'], [20, '20'], [30, '30'], [0, 'All']].forEach(function (o) {
-      h += '<button type="button" class="mq-segb' + (len === o[0] ? ' on' : '') + '" data-eact="n" data-n="' + o[0] + '" aria-pressed="' + (len === o[0] ? 'true' : 'false') + '">' + o[1] + '</button>';
-    });
-    h += '</div></div>';
 
     h += '<div class="entry-row">';
     SOURCES.forEach(function (s) {
@@ -8828,15 +8893,9 @@ MQ.boot();
     var h = crumbs([{ label: 'Paediatric', go: '#/end/paed' }, { label: 'Questions', go: '#/end/paed/questions' }, { label: s.name }]);
     h += '<h1>' + esc(s.name) + '</h1>';
     h += '<p class="hint" style="margin-top:-6px;margin-bottom:4px">' + esc(s.ar) + ' · ' + esc(s.note) + ' · ' + total + ' questions on the curriculum.</p>';
-    h += '<div class="mq-field" style="margin:16px 0 12px"><span class="mq-lab">Questions in the session</span><div class="mq-seg">';
-    [[10, '10'], [20, '20'], [30, '30'], [0, 'All']].forEach(function (o) {
-      h += '<button type="button" class="mq-segb' + (len === o[0] ? ' on' : '') + '" data-eact="n" data-n="' + o[0] + '" aria-pressed="' + (len === o[0] ? 'true' : 'false') + '">' + o[1] + '</button>';
-    });
-    h += '</div></div>';
     if (!total) {
       h += '<p class="hint">No questions from this source on the curriculum.</p>';
     } else {
-      h += '<button type="button" class="btn btn-primary btn-block" data-eact="src" data-s="' + s.id + '">Start a session from the whole source (' + total + ')</button>';
       h += '<div class="rv-list" style="margin-top:12px">';
       TOPICS.forEach(function (t, i) {
         var c = 0;
@@ -8937,6 +8996,7 @@ MQ.boot();
         label = (tt ? tt.name : 'End module') + ' · ' + src.name;
       }
       if (!list.length) { MQ.toast('No questions in this selection'); return; }
+      if (window.MQ_ENDTEST && MQ_ENDTEST.start) { MQ_ENDTEST.start(label, list); return; }
       if (!MQ.extra || !MQ.extra.beginItems) { MQ.toast('The session is not ready'); return; }
       MQ.extra.beginItems(list, label, len);
       return;
@@ -11639,6 +11699,49 @@ html[data-theme="dark"] .mq-st-row.exact .bar span{background:#2f6fed}
   document.addEventListener('visibilitychange', tick);
   window.addEventListener('storage', tick);
 })();
+</script>
+<script>
+/* ---- End module tests: one timed paper per start, split in two over 40 ---- */
+(function () {
+  'use strict';
+  var KEY = 'medquiz.endtest.pending.v1';
+  var MAX = 40;
+
+  function read() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
+  function write(o) { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {} }
+
+  function half(list) {
+    var mid = Math.ceil(list.length / 2);
+    return [list.slice(0, mid), list.slice(mid)];
+  }
+
+  window.MQ_ENDTEST = {
+    /* start a test from a list of question objects */
+    start: function (title, list) {
+      var ids = (list || []).map(function (q) { return q && q.id; }).filter(Boolean);
+      if (!ids.length) return false;
+      var parts = { A: ids }, mins = { A: Math.max(5, ids.length) };
+      if (ids.length > MAX) {
+        var two = half(ids);
+        parts = { A: two[0], B: two[1] };
+        mins = { A: Math.max(5, two[0].length), B: Math.max(5, two[1].length) };
+      }
+      var key = 't' + Date.now().toString(36);
+      write({ key: key, title: String(title || 'End module test'), parts: parts, mins: mins, at: Date.now() });
+      location.hash = '#/endtest/' + key + '/A';
+      return true;
+    },
+    part: function (key) {
+      var p = read();
+      if (!p || p.key !== key) return null;
+      /* a stale paper is not resumed after a day */
+      if (p.at && Date.now() - p.at > 86400000) return null;
+      return p;
+    },
+    clear: function () { try { localStorage.removeItem(KEY); } catch (e) {} }
+  };
+})();
+
 </script>
 </body>
 
