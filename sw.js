@@ -1,0 +1,128 @@
+/* ZMS 56 service worker — keeps the site shell usable offline, and never
+   drops the working copy until a complete new one is in place */
+var CACHE = 'zms56-v8';
+
+var SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
+var HEAVY = ['./data.js', './media-images.js', './media-audio.js'];
+
+function isSectionCache(k) { return k.indexOf('zms56-sec') === 0; }
+
+self.addEventListener('install', function (e) {
+  e.waitUntil(
+    caches.open(CACHE)
+      .then(function (c) { return c.addAll(SHELL); })
+      .then(function () { return self.skipWaiting(); })
+  );
+});
+
+self.addEventListener('activate', function (e) {
+  e.waitUntil(
+    self.clients.claim()
+      .then(function () { return warm(); })
+      .then(function () { return hasAll(); })
+      .then(function (ok) { return ok ? dropOld() : null; })
+  );
+});
+
+function fromOldCaches(url, c) {
+  return caches.keys().then(function (keys) {
+    var others = keys.filter(function (k) { return k !== CACHE && !isSectionCache(k); });
+    return Promise.all(others.map(function (k) {
+      return caches.open(k).then(function (oc) {
+        return oc.match(url, { ignoreSearch: true }).then(function (hit) {
+          if (hit) return c.put(url, hit);
+        });
+      }).catch(function () {});
+    }));
+  }).catch(function () {});
+}
+
+function one(url, c) {
+  return c.match(url, { ignoreSearch: true }).then(function (hit) {
+    if (hit) return null;
+    return fromOldCaches(url, c).then(function () {
+      return c.match(url, { ignoreSearch: true });
+    }).then(function (still) {
+      if (still) return null;
+      return fetch(url, { cache: 'no-store' })
+        .then(function (res) { if (res && res.ok) return c.put(url, res.clone()); })
+        .catch(function () { return null; });
+    });
+  });
+}
+
+function fresh(url, c) {
+  return fetch(url, { cache: 'no-store' }).then(function (res) {
+    if (res && res.ok) return c.put(url, res.clone());
+    throw new Error('bad ' + url);
+  }).catch(function () {
+    return fromOldCaches(url, c).then(function () {
+      return c.match(url, { ignoreSearch: true });
+    }).then(function (hit) {
+      if (!hit) return one(url, c);
+    });
+  });
+}
+
+function warm() {
+  return caches.open(CACHE).then(function (c) {
+    return Promise.all(HEAVY.map(function (url) {
+      return url === './data.js' ? fresh(url, c) : one(url, c);
+    }));
+  }).catch(function () {});
+}
+
+function hasAll() {
+  return caches.open(CACHE).then(function (c) {
+    return Promise.all(HEAVY.map(function (url) {
+      return c.match(url, { ignoreSearch: true }).then(function (hit) { return !!hit; });
+    })).then(function (list) { return list.every(Boolean); });
+  }).catch(function () { return false; });
+}
+
+function dropOld() {
+  return caches.keys().then(function (keys) {
+    return Promise.all(keys.map(function (k) {
+      return (k === CACHE || isSectionCache(k)) ? null : caches.delete(k);
+    }));
+  }).catch(function () {});
+}
+
+self.addEventListener('fetch', function (e) {
+  var req = e.request;
+  if (req.method !== 'GET') return;
+  var url;
+  try { url = new URL(req.url); } catch (err) { return; }
+  if (url.origin !== self.location.origin) return;
+
+  if (req.mode === 'navigate') {
+    e.respondWith(
+      fetch(req).then(function (res) {
+        if (res && res.status >= 500) {
+          return caches.match('./index.html').then(function (hit) { return hit || res; });
+        }
+        if (res && res.ok) {
+          var copy = res.clone();
+          caches.open(CACHE).then(function (c) { c.put('./index.html', copy); });
+        }
+        return res;
+      }).catch(function () {
+        return caches.match('./index.html').then(function (hit) { return hit || caches.match('./'); });
+      })
+    );
+    return;
+  }
+
+  e.respondWith(
+    caches.match(req, { ignoreSearch: true }).then(function (hit) {
+      if (hit) return hit;
+      return fetch(req).then(function (res) {
+        if (res && res.ok) {
+          var copy = res.clone();
+          caches.open(CACHE).then(function (c) { c.put(req, copy); });
+        }
+        return res;
+      }).catch(function () { return caches.match(req, { ignoreSearch: true }); });
+    })
+  );
+});
