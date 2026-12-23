@@ -554,16 +554,23 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
   function startTest(t) {
     if (!(window.MQ && MQ.roomtest)) { alert("الصفحة مش جاهزة للاختبار."); return; }
     state.test = { no: t.no, chapterId: t.chapterId, lessonId: t.lessonId, part: t.part || 1, parts: t.parts || 1, done: false };
-    close();
     /* every section loaded first: a paper is a list of ids, and a device that has not
        loaded the section behind an id would quietly drop that question */
     const wantRev = t.rev || ((state.room && state.room.round) || {}).rev || "";
     if (wantRev && bankRev() && String(wantRev) !== bankRev()) {
+      /* this screen is the only thing that explains why the paper did not start, so the
+         sheet stays on screen for it: closing first left him looking at a dead pill */
       state.stale = { t: t, want: wantRev, have: bankRev() };
+      state.test = null;
       state.view = "stale";
-      if (sheetOpen()) render();
+      mount();
+      const root = document.getElementById("zmsf-root");
+      if (root) root.style.display = "flex";
+      document.documentElement.style.overflow = "hidden";
+      render();
       return;
     }
+    close();
     const go = function () {
       MQ.roomtest.start(t.ids || [], { code: store.room, no: t.no, part: t.part || 1, parts: t.parts || 1, chapterId: t.chapterId, lessonId: t.lessonId });
       /* back exactly where he stopped, not from the first question */
@@ -792,11 +799,18 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
     } catch (e) {}
   }
 
+  /* the sheet belongs to the route it was opened on: if the page moves underneath it,
+     take it down instead of leaving a full-screen sheet on top of the new page */
+  window.addEventListener("hashchange", function () {
+    try { if (sheetOpen()) close(); } catch (e) {}
+  });
+
   window.ZMS_FRIENDS_APP = { render, state, api, store, startPolling, stopPolling, open, close };
   window.ZMS_FRIENDS = window.ZMS_FRIENDS || {};
   window.ZMS_FRIENDS.open = open;
   window.ZMS_FRIENDS.close = close;
   window.ZMS_FRIENDS.onAnswer = onAnswer;
   window.ZMS_FRIENDS.onDone = onDone;
-  window.ZMS_FRIENDS.scope = scopeList;
+  /* the pickable sources, in the order the room offers them */
+  window.ZMS_FRIENDS.scope = SOURCES;
 })();
