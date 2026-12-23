@@ -1222,6 +1222,86 @@ window.MQ_POSTER = window.MQ_POSTER || {
   }
   MQ.scopeQuestions = scopeQuestions;
 
+  window.__ROOMBLOCK_RAN = true;
+  /* ---- Study with friends: the room runs this app's own test ----
+     Nothing here draws a question of its own. The room hands over an ordered
+     list of question ids and the page shows the same card, the same options,
+     the same next and the same result screen a normal MCQ run uses. */
+  var ROOM_SPLIT = 40;
+
+  function roomQuestionIds(chapterId, lessonId) {
+    var any = !lessonId || lessonId === ALL_LESSONS;
+    return S.bank.questions.filter(function (q) {
+      return q.type === 'mcq' && q.chapter_id === chapterId &&
+        (any || (q.subtopic_id || null) === lessonId);
+    }).map(function (q) { return q.id; });
+  }
+
+  /* what the host can pick from: every chapter that has MCQs, with its lessons */
+  function roomScope() {
+    var out = [];
+    (S.bank.sections || []).forEach(function (sec) {
+      chaptersOf(sec.id).forEach(function (ch) {
+        var all = roomQuestionIds(ch.id, ALL_LESSONS);
+        if (!all.length) return;
+        var lessons = subtopicsOf(ch.id).map(function (st) {
+          return { id: st.id, title: st.name, count: roomQuestionIds(ch.id, st.id).length };
+        }).filter(function (l) { return l.count > 0; });
+        out.push({ id: ch.id, title: sec.name + ' \u00b7 ' + ch.name, count: all.length, lessons: lessons });
+      });
+    });
+    return out;
+  }
+
+  function roomStart(ids, meta) {
+    var qs = (ids || []).map(function (id) { return qById(id); }).filter(Boolean);
+    S.quiz = {
+      questions: qs, i: 0, answers: new Array(qs.length).fill(null),
+      catId: null, chapterId: (meta && meta.chapterId) || null,
+      subtopicId: (meta && meta.lessonId) || null,
+      revealed: false, done: false, preview: false, room: meta || {}
+    };
+    try { location.hash = '#/roomtest'; } catch (e) {}
+    render();
+    return S.quiz;
+  }
+
+  function renderRoomTest() {
+    var Q = S.quiz;
+    if (!Q || !Q.room) return '<h1>Room test</h1><p class="sub">مفيش اختبار شغال.</p>';
+    if (Q.done) return renderResults(Q);
+    var q = Q.questions[Q.i];
+    if (!q) return '<h1>Room test</h1><p class="sub">الأسئلة مش موجودة على الجهاز ده.</p>';
+    var picked = Q.answers[Q.i];
+    var pct = Math.round(((Q.i + 1) / Q.questions.length) * 100);
+    var part = Q.room.parts > 1 ? (' \u00b7 اختبار ' + Q.room.part + ' من ' + Q.room.parts) : '';
+
+    var h = '<div id="zmsRoomBar"></div>';
+    h += '<div class="quiz-top"><div class="q-meta">اختبار جماعي' + part + ' \u00b7 سؤال ' + (Q.i + 1) + ' من ' + Q.questions.length + '</div>';
+    h += '<div class="q-meta">' + esc(scopeName(Q.chapterId, Q.subtopicId)) + '</div></div>';
+    h += '<div class="quiz-top-r" style="margin:0 0 14px;gap:10px">' +
+      '<div class="progress" aria-hidden="true" style="flex:1 1 140px;margin:0"><i style="width:' + pct + '%"></i></div>' +
+      '<span class="set-count">' + (MQ.setCountHTML ? MQ.setCountHTML('mcq', Q.questions) : '') + '</span></div>';
+    h += '<div class="qcard">';
+    h += questionBody(q, picked);
+    h += '<div class="quiz-actions">';
+    if (picked) {
+      var last = Q.i === Q.questions.length - 1;
+      h += '<button class="btn btn-primary" data-act="next">' + (last ? 'See results' : 'Next question \u2192') + '</button>';
+    }
+    h += '</div></div>';
+    return h;
+  }
+
+  MQ.roomtest = {
+    scope: roomScope,
+    ids: roomQuestionIds,
+    start: roomStart,
+    render: renderRoomTest,
+    splitAt: ROOM_SPLIT
+  };
+
+
   function countScope(type, chapterId, subtopicId) {
     var all = subtopicId === ALL_LESSONS;
     var out = {};
@@ -1794,9 +1874,12 @@ window.MQ_POSTER = window.MQ_POSTER || {
 
     h += '<div class="btn-row" style="margin-bottom:18px">';
     if (wrong.length) h += '<button class="btn btn-primary" data-act="review">Review ' + wrong.length + ' incorrect</button>';
-    h += '<button class="btn btn-outline" data-act="retry">Retry this category</button>';
-    h += '<button class="btn btn-ghost" data-go="#/cat/mcq/' + Q.chapterId + (Q.subtopicId ? '/' + Q.subtopicId : '') + '">Back to categories</button>';
+    if (!Q.room) {
+      h += '<button class="btn btn-outline" data-act="retry">Retry this category</button>';
+      h += '<button class="btn btn-ghost" data-go="#/cat/mcq/' + Q.chapterId + (Q.subtopicId ? '/' + Q.subtopicId : '') + '">Back to categories</button>';
+    }
     h += '</div>';
+    if (Q.room) h += '<div id="zmsRoomResult"></div>';
     h += '<div id="reviewBox"></div>';
     return h;
   }
@@ -1952,6 +2035,8 @@ window.MQ_POSTER = window.MQ_POSTER || {
         html = renderCategory(r[1], r[2], r[3]);
       } else if (r[0] === 'quiz') {
         html = renderQuiz(r[1], r[2], r[3]);
+      } else if (r[0] === 'roomtest' && MQ.roomtest) {
+        html = MQ.roomtest.render();
       } else if (r[0] === 'written') {
         html = renderWritten(r[1], r[2], r[3]);
       } else if (r[0] === 'plan' && window.MQ_PLAN && MQ.plan) {
@@ -2040,6 +2125,13 @@ window.MQ_POSTER = window.MQ_POSTER || {
         if (_q && _o && window.__MQ_LOG) window.__MQ_LOG(_q.id, _q.section_id, !!_o.is_correct);
       } catch (e) {}
       if (MQ.markStudy && Q.questions[Q.i]) MQ.markStudy('mcq', Q.questions[Q.i].id);
+      if (Q.room && window.ZMS_FRIENDS && window.ZMS_FRIENDS.onAnswer) {
+        try {
+          var _rq = Q.questions[Q.i];
+          var _ro = (_rq && _rq.options) ? _rq.options.filter(function (o) { return o.id === Q.answers[Q.i]; })[0] : null;
+          window.ZMS_FRIENDS.onAnswer(_rq, !!(_ro && _ro.is_correct));
+        } catch (e) {}
+      }
       render();
       return;
     }
@@ -2057,9 +2149,12 @@ window.MQ_POSTER = window.MQ_POSTER || {
           var opt = q.options.filter(function (o) { return o.id === a; })[0];
           if (opt && opt.is_correct) correct++;
         });
-        S.scores[scoreKey('mcq', qz.catId, qz.chapterId, qz.subtopicId)] = { score: correct, total: qz.questions.length };
+        if (!qz.room) S.scores[scoreKey('mcq', qz.catId, qz.chapterId, qz.subtopicId)] = { score: correct, total: qz.questions.length };
       }
       render();
+      if (qz.room && qz.done && window.ZMS_FRIENDS && window.ZMS_FRIENDS.onDone) {
+        try { window.ZMS_FRIENDS.onDone(qz); } catch (e) {}
+      }
       return;
     }
 
@@ -8335,7 +8430,7 @@ MQ.boot();
     h += '<button class="entry" data-friends="1">' +
       '<span class="en-t">Study with friends</span>' +
       '<span class="en-d">A room with a code, a shared clock and a chat. Up to five seats, nobody has to give a name.</span>' +
-      '<span class="en-c">Up to 5 people \u00b7 30 to 120 minutes \u00b7 a shared round of 25 questions</span></button>';
+      '<span class="en-c">Up to 5 people \u00b7 30 to 120 minutes \u00b7 a every question in the lesson · two tests if it is over 40</span></button>';
     h += '<button class="entry" data-go="#/end/paed/questions">' +
       '<span class="en-t">Questions</span>' +
       '<span class="en-d">' + n + ' multiple-choice questions on the midterm curriculum, split across 3 sources: AI, previous years, and the department + El Ghamry.</span>' +

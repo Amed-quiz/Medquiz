@@ -45,8 +45,7 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
     if (state.view === "create") app.append(viewCreate());
     if (state.view === "session") app.append(viewSession());
     if (state.view === "pick") app.append(viewPick());
-    if (state.view === "round") app.append(viewRound());
-    if (state.view === "result") app.append(viewResult());
+
   }
   const bar = () => el("div", "bar", '<div class="mark">Z</div><div class="brand">ZMS 56</div><div class="tb" data-zmsf-close="1">إغلاق</div>');
 
@@ -285,26 +284,37 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
 
     const start = el("button", "big", r.round && Date.parse(r.round.ends_at) > Date.now() ? "ادخل الاختبار الجاري" : "ابدأ اختبار جماعي");
     start.onclick = () => {
-      if (r.round && Date.parse(r.round.ends_at) > Date.now()) { state.view = "round"; render(); return; }
+      if (r.round && Date.parse(r.round.ends_at) > Date.now()) {
+        startTest({ chapterId: r.round.section, lessonId: r.round.lesson, no: r.round.no, ids: r.round.ids, part: r.round.part, parts: r.round.parts });
+        return;
+      }
       state.view = "pick"; render();
     };
     w.append(start);
-    w.append(el("p", "hint", "25 سؤال · 20 دقيقة · بيبدأ لما كلنا نكون جاهزين"));
+    w.append(el("p", "hint", "كل أسئلة الدرس · 20 دقيقة لكل اختبار · لو أكتر من 40 بيتقسم اختبارين"));
     w.append(el("p", "note", "الغرفة بتقفل بعد ساعتين من فتحها. الكود هو الطريقة الوحيدة للدخول."));
     return w;
   }
 
   /* ---------- picker ---------- */
+  function scopeList() {
+    try {
+      if (window.MQ && MQ.roomtest && MQ.roomtest.scope) {
+        const s = MQ.roomtest.scope();
+        if (s && s.length) return s;
+      }
+    } catch (e) {}
+    return DEMO_SECTIONS;
+  }
+
   function viewPick() {
     const w = el("div", "wrap");
     w.append(el("h1", null, "اختبار جماعي"));
-    w.append(el("p", "sub", "اختار القسم، وبعدها الدرس. الـ 25 سؤال بيجوا من الدرس."));
-    const P = (window.ZMS_FRIENDS && window.ZMS_FRIENDS.sections) || DEMO_SECTIONS;
+    w.append(el("p", "sub", "اختار الشابتر، وبعدها الدرس. الغرفة بتاخد كل أسئلة الدرس، ولو أكتر من 40 بتتقسم اختبارين ورا بعض."));
     const card = el("div", "card");
-    P.forEach((sec) => {
-      const h = el("div", "pick-sec", sec.title);
-      card.append(h);
-      sec.lessons.forEach((les) => {
+    scopeList().forEach((sec) => {
+      card.append(el("div", "pick-sec", `${sec.title} · ${sec.count}`));
+      (sec.lessons || []).forEach((les) => {
         const row = el("div", "pick-les", `<span>${les.title}</span><b>${les.count}</b>`);
         row.onclick = () => beginRound(sec, les);
         card.append(row);
@@ -314,71 +324,107 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
     const back = el("button", "mini", "رجوع"); back.onclick = () => { state.view = "session"; render(); }; w.append(back);
     return w;
   }
+
+  /* more than 40 questions in the lesson: two tests, split evenly in the bank's own order */
+  function splitIds(ids) {
+    if (ids.length <= 40) return [ids];
+    const half = Math.ceil(ids.length / 2);
+    return [ids.slice(0, half), ids.slice(half)];
+  }
+
   async function beginRound(sec, les) {
-    const bank = (window.ZMS_FRIENDS && window.ZMS_FRIENDS.pick) ? window.ZMS_FRIENDS.pick(sec.id, les.id, 25) : demoPick(sec, les);
-    const qids = bank.map((q) => q.id);
-    state.picked = bank;
+    let ids = [];
+    try { ids = (window.MQ && MQ.roomtest) ? MQ.roomtest.ids(sec.id, les.id) : []; } catch (e) { ids = []; }
+    if (!ids.length) { alert("الدرس ده مفيهوش أسئلة على الجهاز ده."); return; }
     try {
-      state.room = await api("start_round", { section: sec.id, lesson: les.id, qids, titles: bank.map((q) => q.stem.slice(0, 60)) });
-      state.view = "round"; render();
+      state.room = await api("start_round", { section: sec.id, lesson: les.id, qids: ids });
+      const r = state.room.round || {};
+      startTest({ chapterId: sec.id, lessonId: les.id, no: r.no, ids: r.ids || splitIds(ids)[0], part: r.part || 1, parts: r.parts || 1 });
     } catch (e) { alert("الاختبار مبدأش: " + e.message); }
   }
 
-  /* ---------- round ---------- */
-  function viewRound() {
-    const r = state.room, bank = state.picked || [];
-    if (!state.roundIndex) state.roundIndex = 0;
-    const q = bank[state.roundIndex] || bank[0];
-    const w = el("div", "wrap");
-    const top = el("div", "top");
-    top.append(el("h1", null, "اختبار جماعي"));
-    top.append(el("div", "codechip", `<span>${r.code}</span>`));
-    w.append(top);
-    if (!bank.length) { w.append(el("p", "sub", "الأسئلة مش محمّلة في العرض ده.")); const b = el("button", "mini", "رجوع"); b.onclick = () => { state.view = "session"; render(); }; w.append(b); return w; }
-    const card = el("div", "card");
-    card.append(el("div", "qmeta", `<span>السؤال <b>${state.roundIndex + 1}</b> من ${bank.length}</span><span>${q.section || ""}</span>`));
-    card.append(el("p", "stem", q.stem));
-    q.options.forEach((o, i) => {
-      const row = el("div", "opt" + (state.roundPick === i ? " sel" : ""), `<span class="lbl">${"ABCD"[i]}</span><span>${o.text}</span>`);
-      row.onclick = () => { state.roundPick = i; answer(q, i); };
-      card.append(row);
-    });
-    w.append(card);
-    const next = el("button", "big", state.roundIndex === bank.length - 1 ? "خلصت · شوف النتيجة" : "السؤال اللي بعده");
-    next.onclick = () => {
-      if (state.roundIndex === bank.length - 1) { state.view = "result"; render(); }
-      else { state.roundIndex++; state.roundPick = null; render(); }
-    };
-    w.append(next);
-    return w;
-  }
-  async function answer(q, i) {
-    const ok = !!(q.options[i] && q.options[i].is_correct);
-    try { await api("answer", { qid: q.id, ok }); } catch (e) { console.warn(e); }
-    render();
+  /* the room stops drawing its own question: the page's own test takes over */
+  function startTest(t) {
+    if (!(window.MQ && MQ.roomtest)) { alert("الصفحة مش جاهزة للاختبار."); return; }
+    state.test = { no: t.no, chapterId: t.chapterId, lessonId: t.lessonId, part: t.part || 1, parts: t.parts || 1, done: false };
+    close();
+    MQ.roomtest.start(t.ids || [], { code: store.room, part: t.part || 1, parts: t.parts || 1, chapterId: t.chapterId, lessonId: t.lessonId });
+    startPolling();
+    if (!state.bar) state.bar = setInterval(barTick, 1000);
+    barTick();
   }
 
-  /* ---------- result ---------- */
-  function viewResult() {
-    const w = el("div", "wrap");
-    w.append(el("h1", null, "نتيجة الجولة"));
-    const card = el("div", "card");
-    card.append(el("p", "sub", "الأسئلة اللي أكتر من واحد غلط فيها."));
-    api("result").then((res) => {
-      const list = (res.questions || []).filter((x) => x.wrong > 0).slice(0, 10);
-      if (!list.length) card.append(el("div", "hint", "محدش غلط في حاجة لسه."));
-      list.forEach((x) => {
-        const bank = state.picked || [];
-        const q = bank.find((b) => b.id === x.qid);
-        const row = el("div", "res-row", `<b>${q ? q.stem : x.qid}</b><span>${x.wrong} غلط من ${x.asked}</span>`);
-        card.append(row);
-      });
+  function roundLeft() {
+    const r = (state.room && state.room.round) || null;
+    if (!r || !r.ends_at) return null;
+    return Math.max(0, Math.round((Date.parse(r.ends_at) - Date.now()) / 1000));
+  }
+
+  function barHtml() {
+    const r = (state.room && state.room.round) || {};
+    const left = roundLeft();
+    const txt = left == null ? "--:--" : String(Math.floor(left / 60)).padStart(2, "0") + ":" + String(left % 60).padStart(2, "0");
+    const part = (r.parts > 1) ? "اختبار " + r.part + " من " + r.parts : "اختبار جماعي";
+    return '<span style="font-family:ui-monospace,Menlo,monospace;font-weight:700;letter-spacing:.14em">' + store.room + '</span>' +
+      '<span style="flex:1;text-align:center;font-size:.72rem;opacity:.85">' + part + '</span>' +
+      '<span style="font-family:ui-monospace,Menlo,monospace;font-weight:700">' + txt + '</span>' +
+      '<button id="zmsrBack" style="border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;border-radius:8px;padding:5px 9px;font:inherit;font-size:.72rem">الغرفة</button>';
+  }
+
+  function barTick() {
+    const slot = document.getElementById("zmsRoomBar");
+    if (!slot) return;
+    slot.style.cssText = "display:flex;align-items:center;gap:10px;background:#0f244d;color:#fff;border-radius:11px;padding:8px 11px;margin:0 0 10px;font-size:.78rem";
+    slot.innerHTML = barHtml();
+    const b = document.getElementById("zmsrBack");
+    if (b) b.onclick = () => open();
+  }
+
+  async function onAnswer(q, ok) {
+    if (!q) return;
+    try { await api("answer", { qid: q.id, ok: !!ok }); } catch (e) { console.warn(e); }
+  }
+
+  function scoreOf(Q) {
+    let correct = 0;
+    (Q.answers || []).forEach((a, idx) => {
+      const q = Q.questions[idx]; if (!q) return;
+      const o = q.options.filter((x) => x.id === a)[0];
+      if (o && o.is_correct) correct++;
     });
-    w.append(card);
-    const back = el("button", "big", "ارجع للغرفة");
-    back.onclick = () => { state.view = "session"; state.roundIndex = 0; state.roundPick = null; render(); };
-    w.append(back);
-    return w;
+    return correct;
+  }
+
+  function paintResult(Q, correct) {
+    const box = document.getElementById("zmsRoomResult");
+    if (!box) return;
+    const t = state.test || {};
+    const seats = (state.room && state.room.seats) || [];
+    const rows = seats.map((s) => `<div class="res-row"><b>${s.name || s.code}</b><span>${s.correct || 0} صح من ${s.answered || 0}</span></div>`).join("");
+    let h = '<div class="card" style="margin-top:14px">';
+    h += `<h2 style="font-size:1rem;color:#0f244d;margin:0 0 6px">الغرفة · ${store.room}</h2>`;
+    h += `<p class="hint" style="text-align:start;margin:0 0 8px">أنت ${correct} من ${Q.questions.length}${t.parts > 1 ? " · اختبار " + t.part + " من " + t.parts : ""}</p>`;
+    h += rows || '<div class="hint">لسه محدش جاوب.</div>';
+    h += '</div>';
+    box.innerHTML = h;
+  }
+
+  function onDone(Q) {
+    const t = state.test; if (!t || t.done) return;
+    t.done = true;
+    const correct = scoreOf(Q);
+    setTimeout(() => paintResult(Q, correct), 40);
+    const host = !!((state.room && state.room.round && state.room.round.host));
+    if (t.parts > 1 && t.part < t.parts && host) setTimeout(() => nextPart(), 1500);
+  }
+
+  async function nextPart() {
+    const t = state.test;
+    try {
+      state.room = await api("next_part");
+      const r = state.room.round || {};
+      if (t && r.part > t.part) startTest({ chapterId: r.section, lessonId: r.lesson, no: r.no, ids: r.ids, part: r.part, parts: r.parts });
+    } catch (e) { console.warn(e); }
   }
 
   /* ---------- polling ---------- */
@@ -390,7 +436,10 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
       const r = await api("state", { since: state.lastMsg });
       state.room = r; state.timerAt = Date.now();
       if (r.messages && r.messages.length) { state.messages = state.messages.concat(r.messages).slice(-40); state.lastMsg = r.messages[r.messages.length - 1].id; }
-      if (state.view === "session" || state.view === "round") render();
+      if (state.view === "session") render();
+      if (state.test && r.round && r.round.no === state.test.no && r.round.part > state.test.part) {
+        startTest({ chapterId: r.round.section, lessonId: r.round.lesson, no: r.round.no, ids: r.round.ids, part: r.round.part, parts: r.round.parts });
+      }
       const c = $("#clock"); if (c) c.textContent = clockText();
     } catch (e) {
       if (e.code === "room_closed" || e.code === "room_not_found" || e.code === "not_in_room") { stopPolling(); store.room = ""; state.view = "home"; alert("الغرفة اتقفلت"); render(); }
@@ -450,4 +499,7 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
   window.ZMS_FRIENDS = window.ZMS_FRIENDS || {};
   window.ZMS_FRIENDS.open = open;
   window.ZMS_FRIENDS.close = close;
+  window.ZMS_FRIENDS.onAnswer = onAnswer;
+  window.ZMS_FRIENDS.onDone = onDone;
+  window.ZMS_FRIENDS.scope = scopeList;
 })();
