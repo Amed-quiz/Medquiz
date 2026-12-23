@@ -8600,6 +8600,12 @@ MQ.boot();
     for (var i = 0; i < REVIEW_KINDS.length; i++) if (REVIEW_KINDS[i].id === id) return REVIEW_KINDS[i];
     return null;
   }
+  /* the flashcards are content the app already carries, one deck per lesson, and
+     the deck screen is below. The Quick revision menu lists notes and Q&A only,
+     so the deck gets its kind here: a weak topic can open it without the menu
+     growing a third entry. */
+  var FC_KIND = { id: 'flashcards', en: 'Flashcards', ar: 'Flashcards', d: 'The mind map branch on the front, and what sits inside it on the back.' };
+  function deckKind(id) { return reviewKind(id) || (id === 'flashcards' ? FC_KIND : null); }
 
   /* ---------------- quick review: lessons ---------------- */
   var REVIEW = {};
@@ -8657,7 +8663,7 @@ MQ.boot();
   }
 
   function renderReviewKind(kid) {
-    var k = reviewKind(kid);
+    var k = deckKind(kid);
     if (!k) return renderReview();
     var h = crumbs([{ label: 'Paediatric', go: '#/end/paed' }, { label: 'Quick revision', go: '#/end/paed/review' }, { label: k.en }]);
     h += '<h1>' + esc(k.en) + '</h1>';
@@ -8676,7 +8682,7 @@ MQ.boot();
   }
 
   function renderReviewTopic(kid, tid) {
-    var k = reviewKind(kid), t = rTopic(tid);
+    var k = deckKind(kid), t = rTopic(tid);
     if (!k || !t) return renderReview();
     var key = kid === 'flashcards' ? 'cards' : (kid === 'notes' ? 'notes' : 'qa');
     var h = crumbs([{ label: 'Paediatric', go: '#/end/paed' }, { label: 'Quick revision', go: '#/end/paed/review' }, { label: k.en, go: '#/end/paed/review/' + kid }, { label: t.name }]);
@@ -8820,7 +8826,7 @@ MQ.boot();
   }
 
   function renderReviewLesson(kid, tid, lid) {
-    var k = reviewKind(kid), t = rTopic(tid), l = rLesson(tid, lid);
+    var k = deckKind(kid), t = rTopic(tid), l = rLesson(tid, lid);
     if (!k || !t || !l) return renderReview();
     var h = crumbs([{ label: 'Paediatric', go: '#/end/paed' }, { label: 'Quick revision', go: '#/end/paed/review' }, { label: k.en, go: '#/end/paed/review/' + kid }, { label: t.name, go: '#/end/paed/review/' + kid + '/' + t.id }, { label: l.title }]);
     h += '<h1>' + esc(l.title) + '</h1>';
@@ -9116,7 +9122,8 @@ MQ.boot();
     get topics() { return TOPICS; },
     get map() { return MAP; },
     get review() { return REVIEW; },
-    count: function (tid) { return itemsFor(tid).length; }
+    count: function (tid) { return itemsFor(tid).length; },
+    items: function (tid) { return itemsFor(tid); }
   };
 })();
 
@@ -10657,9 +10664,18 @@ html[data-theme="dark"] .mq-pl-final .mq-pl-head{background:#2c2614}
 .mq-st-row .v{flex:0 0 auto;font-family:var(--sans);font-size:.74rem;font-weight:700;color:var(--ink);min-width:54px;text-align:end}
 .mq-st-row .v i{font-style:normal;font-weight:400;color:var(--muted)}
 .mq-st-empty{padding:12px;font-family:var(--sans);font-size:.76rem;color:var(--muted);line-height:1.5}
+.mq-st-row.is-act{padding:0;padding-inline-end:10px;gap:8px}
+.mq-st-row.is-act .st-hit{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:10px;padding:9px 0 9px 12px;background:transparent;border:0;border-radius:8px;font:inherit;color:inherit;text-align:start;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.mq-st-row.is-act .st-hit:active{background:var(--pale)}
+.mq-st-row.is-act .st-hit:focus-visible{outline:2px solid var(--navy);outline-offset:1px}
+.mq-st-row.is-act .st-fc{flex:0 0 auto;min-height:26px;padding:3px 9px;border:1px solid #c3d2e6;border-radius:999px;background:#fff;color:var(--navy);font-family:var(--sans);font-size:.66rem;font-weight:650;letter-spacing:.02em;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.mq-st-row.is-act .st-fc:active{background:var(--pale)}
+.mq-st-tap{padding:9px 12px;border-top:1px solid var(--line);font-family:var(--sans);font-size:.7rem;color:var(--muted);line-height:1.45}
 .mq-st-entry{margin:0}
 html[data-theme="dark"] .mq-st-head{background:#101a29}
 html[data-theme="dark"] .mq-st-row.exact .bar span{background:#2f6fed}
+html[data-theme="dark"] .mq-st-row.is-act .st-fc{background:#101a29;border-color:#34435f}
+html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"] .mq-st-row.is-act .st-fc:active{background:#16233a}
 </style>
 <script>
 /* ============================================================
@@ -10910,11 +10926,87 @@ html[data-theme="dark"] .mq-st-row.exact .bar span{background:#2f6fed}
       catch (e) { return ''; }
     }
 
-    function rowHTML(name, sub, pctVal, label, cls) {
-      return '<div class="mq-st-row' + (cls ? ' ' + cls : '') + '"><span class="n">' + esc(name) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>' +
+    /* a row that can be acted on: the row itself retests the questions behind
+       it, and a topic that has flashcards carries a second, smaller target.
+       The numbers and the bar are the same markup as before. */
+    function rowHTML(name, sub, pctVal, label, cls, act) {
+      var inner = '<span class="n">' + esc(name) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>' +
         '<span class="bar"><span style="width:' + pctVal + '%"></span></span>' +
-        '<span class="v">' + pctVal + '%<i> ' + esc(label) + '</i></span></div>';
+        '<span class="v">' + pctVal + '%<i> ' + esc(label) + '</i></span>';
+      if (!act) return '<div class="mq-st-row' + (cls ? ' ' + cls : '') + '">' + inner + '</div>';
+      var h = '<div class="mq-st-row is-act' + (cls ? ' ' + cls : '') + '">' +
+        '<button type="button" class="st-hit" data-stq="' + esc(act.key) + '">' + inner + '</button>';
+      if (act.fc) h += '<button type="button" class="st-fc" data-stfc="' + esc(act.fc) + '" aria-label="' + esc('Flashcards for ' + name) + '">Cards</button>';
+      return h + '</div>';
     }
+
+    /* ---------------- retest and flashcards ---------------- */
+    function chapterQs(cid) {
+      var B = bank(), out = [];
+      if (!B) return out;
+      Object.keys(B.by).forEach(function (id) {
+        var q = B.by[id];
+        if (q && q.chapter_id === cid && q.type === 'mcq' && q.options && q.options.length) out.push(q);
+      });
+      return out;
+    }
+    function topicQs(tid) {
+      try {
+        if (MQ.endmodule && typeof MQ.endmodule.items === 'function') return MQ.endmodule.items(tid) || [];
+      } catch (e) {}
+      return [];
+    }
+    function rowQs(key) {
+      key = String(key || '');
+      return key.indexOf('c:') === 0 ? chapterQs(key.slice(2)) : (key.indexOf('t:') === 0 ? topicQs(key.slice(2)) : []);
+    }
+    function rowName(key) {
+      key = String(key || '');
+      var id = key.slice(2), B = bank();
+      if (key.indexOf('c:') === 0) return (B && B.chName[id]) || id;
+      var t = (MQ.endmodule.topics || []).filter(function (x) { return x.id === id; })[0];
+      return t ? t.name : id;
+    }
+    /* the questions still marked wrong in that row; when the queue holds none
+       for it, the ones already answered; otherwise the row's whole set */
+    function retestList(key) {
+      var all = rowQs(key);
+      if (!all.length) return [];
+      var wq = wrongQueue(), at = attempted();
+      var wrong = all.filter(function (q) { return !!wq[q.id]; });
+      if (wrong.length) return wrong;
+      var done = all.filter(function (q) { return !!at[q.id]; });
+      return done.length ? done : all;
+    }
+    function startRetest(key) {
+      var list = retestList(key);
+      if (!list.length) { MQ.toast('There are no questions behind this row yet'); return false; }
+      var label = rowName(key) + ' \u2014 retest';
+      if (window.MQ_ENDTEST && typeof MQ_ENDTEST.start === 'function' && MQ_ENDTEST.start(label, list)) return true;
+      if (MQ.extra && typeof MQ.extra.beginItems === 'function') { MQ.extra.beginItems(list, label, list.length); return true; }
+      MQ.toast('The test runner is not ready');
+      return false;
+    }
+    function cardLessons(tid) {
+      var rv = (MQ.endmodule && MQ.endmodule.review) || {};
+      return (rv[tid] || []).filter(function (l) { return (l.cards || []).length > 0; });
+    }
+    function fcTopic(tid) { return cardLessons(tid).length ? tid : null; }
+    function openCards(tid) {
+      var ls = cardLessons(tid);
+      if (!ls.length) { MQ.toast('No flashcards for this topic'); return; }
+      /* one lesson opens its deck straight away; several list their lessons first */
+      location.hash = '#/end/paed/review/flashcards/' + tid + (ls.length === 1 ? '/' + ls[0].id : '');
+    }
+    document.addEventListener('click', function (e) {
+      var t = e.target && e.target.closest ? e.target.closest('[data-stq],[data-stfc]') : null;
+      if (!t) return;
+      e.preventDefault();
+      e.stopPropagation();
+      var fc = t.getAttribute('data-stfc');
+      if (fc) { openCards(fc); return; }
+      startRetest(t.getAttribute('data-stq'));
+    }, true);
 
     function render() {
       var ch = chapterRows(), tp = topicRows(), ex = exactRows();
@@ -10931,7 +11023,8 @@ html[data-theme="dark"] .mq-st-row.exact .bar span{background:#2f6fed}
 
       h += '<section class="mq-st-card"><div class="mq-st-head"><b>Weakest chapters</b><span class="k">wrong / answered</span></div>';
       if (ch.length) {
-        ch.slice(0, 8).forEach(function (r) { h += rowHTML(r.name, r.wrong + ' of ' + r.at, pct(r.wrong, r.at), 'wrong'); });
+        ch.slice(0, 8).forEach(function (r) { h += rowHTML(r.name, r.wrong + ' of ' + r.at, pct(r.wrong, r.at), 'wrong', '', { key: 'c:' + r.id }); });
+        h += '<div class="mq-st-tap">Tap a row to retest its questions as a timed paper.</div>';
       } else {
         h += '<div class="mq-st-empty">No chapter can be scored yet: answer a few questions and they appear here.</div>';
       }
@@ -10939,7 +11032,13 @@ html[data-theme="dark"] .mq-st-row.exact .bar span{background:#2f6fed}
 
       h += '<section class="mq-st-card"><div class="mq-st-head"><b>Topics you keep getting wrong</b><span class="k">wrong / answered</span></div>';
       if (tp.length) {
-        tp.forEach(function (r) { h += rowHTML(r.name, r.wrong + ' of ' + r.at, pct(r.wrong, r.at), 'wrong'); });
+        var anyFc = false;
+        tp.forEach(function (r) {
+          var f = fcTopic(r.id);
+          if (f) anyFc = true;
+          h += rowHTML(r.name, r.wrong + ' of ' + r.at, pct(r.wrong, r.at), 'wrong', '', { key: 't:' + r.id, fc: f });
+        });
+        h += '<div class="mq-st-tap">Tap a row to retest its questions as a timed paper.' + (anyFc ? " Cards opens that topic's flashcards." : '') + '</div>';
       } else {
         h += '<div class="mq-st-empty">No End module topic has answers yet.</div>';
       }
@@ -11878,7 +11977,7 @@ html[data-theme="dark"] .mq-st-row.exact .bar span{background:#2f6fed}
    running, and losing that would be worse than one more minute of the old build. */
 (function () {
   'use strict';
-  var BUILD = 'zms56-v20';
+  var BUILD = 'zms56-v21';
   var checking = false;
   var bar = null;
 
