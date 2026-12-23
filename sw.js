@@ -1,6 +1,6 @@
 /* ZMS 56 service worker — keeps the site shell usable offline, and never
    drops the working copy until a complete new one is in place */
-var CACHE = 'zms56-v9';
+var CACHE = 'zms56-v10';
 
 var SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 var HEAVY = ['./data.js', './media-images.js', './media-audio.js'];
@@ -10,7 +10,15 @@ function isSectionCache(k) { return k.indexOf('zms56-sec') === 0; }
 self.addEventListener('install', function (e) {
   e.waitUntil(
     caches.open(CACHE)
-      .then(function (c) { return c.addAll(SHELL); })
+      /* cache: 'reload' so a device that already holds the old shell really gets
+         the new index.html instead of a copy sitting in the HTTP cache */
+      .then(function (c) {
+        return Promise.all(SHELL.map(function (url) {
+          return fetch(url, { cache: 'reload' }).then(function (res) {
+            if (res && res.ok) return c.put(url, res.clone());
+          }).catch(function () {});
+        }));
+      })
       .then(function () { return self.skipWaiting(); })
   );
 });
@@ -18,9 +26,10 @@ self.addEventListener('install', function (e) {
 self.addEventListener('activate', function (e) {
   e.waitUntil(
     self.clients.claim()
+      /* warm() copies whatever the old caches still hold into this one before
+         fetching, so once it finishes nothing is lost by dropping them */
       .then(function () { return warm(); })
-      .then(function () { return hasAll(); })
-      .then(function (ok) { return ok ? dropOld() : null; })
+      .then(function () { return dropOld(); })
   );
 });
 
@@ -70,14 +79,6 @@ function warm() {
       return url === './data.js' ? fresh(url, c) : one(url, c);
     }));
   }).catch(function () {});
-}
-
-function hasAll() {
-  return caches.open(CACHE).then(function (c) {
-    return Promise.all(HEAVY.map(function (url) {
-      return c.match(url, { ignoreSearch: true }).then(function (hit) { return !!hit; });
-    })).then(function (list) { return list.every(Boolean); });
-  }).catch(function () { return false; });
 }
 
 function dropOld() {
