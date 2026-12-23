@@ -1335,7 +1335,14 @@ window.MQ_POSTER = window.MQ_POSTER || {
     render: renderRoomTest,
     splitAt: ROOM_SPLIT,
     sourceCount: roomSourceCount,
-    sourceIds: roomSourceIds
+    sourceIds: roomSourceIds,
+    /* the paper is a list of ids; a device that has not loaded the sections behind them
+       would quietly drop questions. Load them all first, then build. */
+    ensure: function () {
+      var ids = ['internal-medicine', 'pediatrics-1', 'pediatrics-2', 'dr-ghamry'];
+      if (typeof loadSection !== 'function') return Promise.resolve();
+      return Promise.all(ids.map(function (x) { return loadSection(x); })).then(function () {});
+    }
   };
 
 
@@ -11863,7 +11870,86 @@ html[data-theme="dark"] .mq-st-row.exact .bar span{background:#2f6fed}
 })();
 
 </script>
+<script>
+/* A device that is running an older build fixes itself in one tap.
+   The page carries the cache name it was built with; sw.js on the server carries the
+   current one. When they differ, a slim bar offers the update: clear the caches, drop
+   the worker, reload. It never reloads on its own - a paper or a room round may be
+   running, and losing that would be worse than one more minute of the old build. */
+(function () {
+  'use strict';
+  var BUILD = 'zms56-v18';
+  var checking = false;
+  var bar = null;
+
+  function currentOnServer() {
+    return fetch('./sw.js?ts=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.text() : ''; })
+      .then(function (t) {
+        var m = /CACHE\s*=\s*['"]([^'"]+)['"]/.exec(t || '');
+        return m ? m[1] : '';
+      })
+      ['catch'](function () { return ''; });
+  }
+
+  function busy() {
+    try {
+      if (window.MQ && MQ.state) {
+        var q = MQ.state.quiz;
+        if (q && !q.done) return true;
+        var r = MQ.state.route || [];
+        if (r[0] === 'roomtest') return true;
+        if (r[0] === 'session' && r[1] === 'run') return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function show() {
+    if (bar) return;
+    bar = document.createElement('div');
+    bar.setAttribute('dir', 'rtl');
+    bar.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:100000;display:flex;align-items:center;gap:10px;' +
+      'padding:9px 14px;background:#0f244d;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;' +
+      'font-size:.82rem;box-shadow:0 2px 12px rgba(15,36,77,.25)';
+    bar.innerHTML = '<span style="flex:1">فيه تحديث جديد للصفحة</span>' +
+      '<button type="button" id="mqUpd" style="border:0;border-radius:999px;padding:7px 14px;background:#fff;color:#0f244d;' +
+      'font:inherit;font-weight:700;cursor:pointer">تحديث</button>';
+    document.body.appendChild(bar);
+    var b = document.getElementById('mqUpd');
+    if (b) b.onclick = function () {
+      b.textContent = 'بيحدّث…';
+      var done = function () { location.reload(); };
+      var clearCaches = (window.caches && caches.keys) ? caches.keys().then(function (ks) {
+        return Promise.all(ks.map(function (k) { return caches.delete(k); }));
+      })['catch'](function () {}) : Promise.resolve();
+      clearCaches.then(function () {
+        if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+          return navigator.serviceWorker.getRegistrations().then(function (rs) {
+            return Promise.all(rs.map(function (r) { return r.unregister(); }));
+          })['catch'](function () {});
+        }
+      }).then(done, done);
+    };
+  }
+
+  function check() {
+    if (checking) return;
+    checking = true;
+    currentOnServer().then(function (v) {
+      checking = false;
+      if (v && v !== BUILD) show();
+    })['catch'](function () { checking = false; });
+  }
+
+  setTimeout(check, 2500);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
+  window.addEventListener('focus', check);
+  window.addEventListener('online', check);
+})();
+</script>
 </body>
+
 
 
 </html>

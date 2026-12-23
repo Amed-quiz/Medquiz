@@ -464,10 +464,15 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
     if (!(window.MQ && MQ.roomtest)) { alert("الصفحة مش جاهزة للاختبار."); return; }
     state.test = { no: t.no, chapterId: t.chapterId, lessonId: t.lessonId, part: t.part || 1, parts: t.parts || 1, done: false };
     close();
-    MQ.roomtest.start(t.ids || [], { code: store.room, part: t.part || 1, parts: t.parts || 1, chapterId: t.chapterId, lessonId: t.lessonId });
-    startPolling();
-    if (!state.bar) state.bar = setInterval(barTick, 1000);
-    barTick();
+    /* every section loaded first: a paper is a list of ids, and a device that has not
+       loaded the section behind an id would quietly drop that question */
+    const go = function () {
+      MQ.roomtest.start(t.ids || [], { code: store.room, part: t.part || 1, parts: t.parts || 1, chapterId: t.chapterId, lessonId: t.lessonId });
+      startPolling();
+      if (!state.bar) state.bar = setInterval(barTick, 1000);
+      barTick();
+    };
+    if (MQ.roomtest.ensure) { MQ.roomtest.ensure().then(go, go); } else { go(); }
   }
 
   function roundLeft() {
