@@ -2010,6 +2010,22 @@ window.MQ_POSTER = window.MQ_POSTER || {
     return window.__MQ_SEC(sid).then(function (obj) { mergeSection(obj); LOADED[sid] = 1; });
   }
 
+  /* The wrong-answer queue stores the chapter of every entry, so the review
+     page only needs the sections those chapters belong to. An entry without a
+     chapter falls back to the whole bank, which is what it loaded before. */
+  function sectionsForQueue() {
+    var out = [], seen = {}, unknown = false, q = null;
+    try { q = JSON.parse(localStorage.getItem('medquiz.wrong.v1') || '{}') || {}; } catch (e) { q = {}; }
+    Object.keys(q).forEach(function (id) {
+      var ent = q[id] || {};
+      var sid = ent.chapter ? sectionOfChapter(ent.chapter) : null;
+      if (!sid) { unknown = true; return; }
+      if (!seen[sid]) { seen[sid] = 1; out.push(sid); }
+    });
+    if (unknown) return (S.bank.sections || []).map(function (x) { return x.id; });
+    return out;
+  }
+
   function missingForRoute(r) {
     if (!r || !r.length) return [];
     var ids;
@@ -2017,6 +2033,13 @@ window.MQ_POSTER = window.MQ_POSTER || {
     else if (r[0] === 'c') ids = [sectionOfChapter(r[1])];
     else if (r[0] === 'cat' || r[0] === 'quiz' || r[0] === 'written') ids = [sectionOfChapter(r[2])];
     else if (r[0] === 'most') ids = r[1] ? [r[1]] : [];
+    /* the posters and the clinical cards are drawn from data.js alone: neither
+       page reads a single question, so neither waits for a section to arrive */
+    else if (r[0] === 'mindmaps' || r[0] === 'signs') ids = [];
+    /* the checklist is one section's lessons, not the whole bank */
+    else if (r[0] === 'plan') ids = (r[1] && sectionById(r[1])) ? [r[1]] : [];
+    /* the review list only holds questions this student has already answered */
+    else if (r[0] === 'wrong') ids = sectionsForQueue();
     else if (r[0] === 'end') {
       /* the End module only ever reads the Paediatrics sections */
       ids = (MQ.module && MQ.module.models && MQ.module.models.paed)
@@ -12004,7 +12027,7 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
    the question bank - and a paper or a room round in progress is never interrupted. */
 (function () {
   'use strict';
-  var BUILD = 'zms56-v30';
+  var BUILD = 'zms56-v31';
   var KEY = 'zms56.autotake';
   var busy = false, checking = false, btn = null;
 
