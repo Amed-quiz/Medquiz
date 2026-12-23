@@ -1,6 +1,6 @@
 /* ZMS 56 service worker — keeps the site shell usable offline, and never
    drops the working copy until a complete new one is in place */
-var CACHE = 'zms56-v27';
+var CACHE = 'zms56-v28';
 
 var SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 var HEAVY = ['./data.js', './media-images.js', './media-audio.js'];
@@ -98,7 +98,7 @@ self.addEventListener('fetch', function (e) {
 
   if (req.mode === 'navigate') {
     e.respondWith(
-      fetch(req).then(function (res) {
+      fetch(req, { cache: 'no-store' }).then(function (res) {
         if (res && res.status >= 500) {
           return caches.match('./index.html').then(function (hit) { return hit || res; });
         }
@@ -117,7 +117,7 @@ self.addEventListener('fetch', function (e) {
   e.respondWith(
     caches.match(req, { ignoreSearch: true }).then(function (hit) {
       if (hit) return hit;
-      return fetch(req).then(function (res) {
+      return fetch(req, { cache: 'no-store' }).then(function (res) {
         if (res && res.ok) {
           var copy = res.clone();
           caches.open(CACHE).then(function (c) { c.put(req, copy); });

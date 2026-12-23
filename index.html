@@ -11989,16 +11989,19 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
 
 </script>
 <script>
-/* A device that is running an older build fixes itself in one tap.
-   The page carries the cache name it was built with; sw.js on the server carries the
-   current one. When they differ, a slim bar offers the update: clear the caches, drop
-   the worker, reload. It never reloads on its own - a paper or a room round may be
-   running, and losing that would be worse than one more minute of the old build. */
+/* Update control + staleness guard.
+   Two jobs:
+   1. a small button on every load that forces the newest build in one tap;
+   2. on load, if the server's cache name is ahead of this page's BUILD, take it
+      automatically once, so a fresh open never lands on an old build.
+   The section cache (zms56-sec-*) is never deleted: it holds the downloaded
+   question bank, which does not change between shell builds. A paper or a room
+   round in progress is never interrupted - the button is offered instead. */
 (function () {
   'use strict';
-  var BUILD = 'zms56-v27';
-  var checking = false;
-  var bar = null;
+  var BUILD = 'zms56-v28';
+  var KEY = 'zms56.autotake';
+  var busy = false, checking = false, btn = null, label = null;
 
   function currentOnServer() {
     return fetch('./sw.js?ts=' + Date.now(), { cache: 'no-store' })
@@ -12006,11 +12009,13 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
       .then(function (t) {
         var m = /CACHE\s*=\s*['"]([^'"]+)['"]/.exec(t || '');
         return m ? m[1] : '';
-      })
-      ['catch'](function () { return ''; });
+      })['catch'](function () { return ''; });
   }
 
-  function busy() {
+  function working() {
+    try {
+      if (localStorage.getItem('zmsf_room')) return true;
+    } catch (e) {}
     try {
       if (window.MQ && MQ.state) {
         var q = MQ.state.quiz;
@@ -12023,47 +12028,77 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
     return false;
   }
 
-  function show() {
-    if (bar) return;
-    bar = document.createElement('div');
-    bar.setAttribute('dir', 'rtl');
-    bar.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:100000;display:flex;align-items:center;gap:10px;' +
-      'padding:9px 14px;background:#0f244d;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;' +
-      'font-size:.82rem;box-shadow:0 2px 12px rgba(15,36,77,.25)';
-    bar.innerHTML = '<span style="flex:1">فيه تحديث جديد للصفحة</span>' +
-      '<button type="button" id="mqUpd" style="border:0;border-radius:999px;padding:7px 14px;background:#fff;color:#0f244d;' +
-      'font:inherit;font-weight:700;cursor:pointer">تحديث</button>';
-    document.body.appendChild(bar);
-    var b = document.getElementById('mqUpd');
-    if (b) b.onclick = function () {
-      b.textContent = 'بيحدّث…';
-      var done = function () { location.reload(); };
-      var clearCaches = (window.caches && caches.keys) ? caches.keys().then(function (ks) {
-        return Promise.all(ks.map(function (k) { return caches.delete(k); }));
-      })['catch'](function () {}) : Promise.resolve();
-      clearCaches.then(function () {
-        if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
-          return navigator.serviceWorker.getRegistrations().then(function (rs) {
-            return Promise.all(rs.map(function (r) { return r.unregister(); }));
-          })['catch'](function () {});
-        }
-      }).then(done, done);
-    };
+  function clearShell() {
+    if (!(window.caches && caches.keys)) return Promise.resolve();
+    return caches.keys().then(function (ks) {
+      return Promise.all(ks.filter(function (k) { return k.indexOf('zms56-sec') !== 0; })
+        .map(function (k) { return caches.delete(k); }));
+    })['catch'](function () {});
+  }
+
+  function dropWorkers() {
+    if (!(navigator.serviceWorker && navigator.serviceWorker.getRegistrations)) return Promise.resolve();
+    return navigator.serviceWorker.getRegistrations().then(function (rs) {
+      return Promise.all(rs.map(function (r) {
+        var up = (r.update ? r.update()['catch'](function () {}) : Promise.resolve());
+        return up.then(function () { return r.unregister(); });
+      }));
+    })['catch'](function () {});
+  }
+
+  function say(t) {
+    if (label) label.textContent = t;
+    if (btn) btn.setAttribute('aria-label', t);
+  }
+
+  function take() {
+    if (busy) return;
+    busy = true;
+    say('بيتحدّث…');
+    var done = function () { location.reload(); };
+    clearShell().then(dropWorkers).then(done, done);
+    setTimeout(done, 6000);
+  }
+
+  function build() {
+    if (btn || !document.body) return;
+    btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'mqUpdBtn';
+    btn.setAttribute('dir', 'rtl');
+    btn.style.cssText = 'position:fixed;left:10px;bottom:12px;z-index:9997;display:inline-flex;align-items:center;gap:5px;' +
+      'padding:6px 10px;border-radius:999px;border:1px solid rgba(15,36,77,.16);background:rgba(255,255,255,.86);' +
+      'color:#0f244d;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;font-size:.72rem;' +
+      'font-weight:600;line-height:1;cursor:pointer;opacity:.62;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)';
+    btn.innerHTML = '<span aria-hidden="true" style="font-size:.9rem">\u27f3</span><span></span>';
+    label = btn.lastChild;
+    say('تحديث');
+    btn.addEventListener('click', function (e) { e.preventDefault(); take(); });
+    btn.addEventListener('mouseenter', function () { btn.style.opacity = '1'; });
+    btn.addEventListener('mouseleave', function () { if (!busy) btn.style.opacity = '.62'; });
+    document.body.appendChild(btn);
   }
 
   function check() {
-    if (checking) return;
+    if (checking || busy) return;
     checking = true;
     currentOnServer().then(function (v) {
       checking = false;
-      if (v && v !== BUILD) show();
+      if (!v || v === BUILD) return;
+      if (working()) { say('تحديث'); return; }
+      var seen = '';
+      try { seen = sessionStorage.getItem(KEY) || ''; } catch (e) {}
+      if (seen === v) return;
+      try { sessionStorage.setItem(KEY, v); } catch (e) {}
+      take();
     })['catch'](function () { checking = false; });
   }
 
-  setTimeout(check, 2500);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build);
+  else build();
+  window.addEventListener('load', function () { build(); setTimeout(check, 1200); });
+  setTimeout(function () { build(); check(); }, 2600);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
-  window.addEventListener('focus', check);
-  window.addEventListener('online', check);
 })();
 </script>
 <script>
