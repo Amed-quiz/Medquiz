@@ -1944,7 +1944,13 @@ window.MQ_POSTER = window.MQ_POSTER || {
       } else if (r[0] === 'final' && MQ.module) {
         html = MQ.module.render(r);
       } else if (r[0] === 'end' && MQ.endmodule) {
-        html = MQ.endmodule.render(r);
+        if (MQ.endmodule.isLoaded && !MQ.endmodule.isLoaded()) {
+          MQ.endmodule.load().then(function () { try { MQ.render(); } catch (e) {} },
+            function () { try { MQ.render(); } catch (e) {} });
+          html = MQ.endmodule.loadingPage ? MQ.endmodule.loadingPage() : '<h1>End module</h1>';
+        } else {
+          html = MQ.endmodule.render(r);
+        }
       } else if ((r[0] === 'session' || r[0] === 'study' || r[0] === 'progress' || r[0] === 'most') && MQ.extra) {
         html = MQ.extra.render(r);
       } else {
@@ -8813,6 +8819,7 @@ MQ.boot();
   MQ.endmodule = {
     render: render,
     load: loadEnd,
+    loadingPage: loadingHTML,
     isLoaded: function () { return !!END; },
     afterRender: function (app) { afterRender(app); afterReviewPaint(app); },
     get topics() { return TOPICS; },
@@ -9517,7 +9524,7 @@ html[data-theme="dark"] .mq-ec-thead .n{background:#1b2537}
 
     var CACHE = null;
     function tree() {
-      if (CACHE) return CACHE;
+      if (CACHE && CACHE.length) return CACHE;
       var out = [];
       (MQ.endmodule.topics || []).forEach(function (tp) {
         var want = null;
@@ -9759,7 +9766,7 @@ html[data-theme="dark"] .mq-pl-final .mq-pl-head{background:#2c2614}
 
     var DENS = null;
     function density() {
-      if (DENS) return DENS;
+      if (DENS && MQ.endmodule.topics && MQ.endmodule.topics.length) return DENS;
       var pages = {}, d = {};
       LESSONS.forEach(function (l) { var tp = topicOf(l.s); if (tp) pages[tp] = (pages[tp] || 0) + l.p; });
       Object.keys(pages).forEach(function (tp) {
