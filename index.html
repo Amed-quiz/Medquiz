@@ -8031,6 +8031,17 @@ MQ.boot();
   /* ---- the code card, shown once ---- */
   function codeModal() {
     if (!window.__MQ_CODE_IS_NEW || !window.__MQ_CODE_IS_NEW()) return;
+    /* never on top of a paper or a room round: it waits for a quiet screen */
+    try {
+      var _q = MQ.state && MQ.state.quiz;
+      if (_q && !_q.done) return;
+      var _rt = (MQ.state && MQ.state.route) || [];
+      if (_rt[0] === 'roomtest' || _rt[0] === 'endtest') return;
+      var _fr = window.ZMS_FRIENDS_APP && window.ZMS_FRIENDS_APP.state;
+      if (_fr && _fr.test && !_fr.test.done) return;
+      var _root = document.getElementById('zmsf-root');
+      if (_root && getComputedStyle(_root).display !== 'none') return;
+    } catch (e) {}
     if (document.getElementById('mqCodeBox')) return;
     var code = window.__MQ_CODE ? window.__MQ_CODE() : '';
     var d = document.createElement('div');
@@ -11985,7 +11996,7 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
    running, and losing that would be worse than one more minute of the old build. */
 (function () {
   'use strict';
-  var BUILD = 'zms56-v22';
+  var BUILD = 'zms56-v23';
   var checking = false;
   var bar = null;
 

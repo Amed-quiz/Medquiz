@@ -47,6 +47,7 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
     if (state.view === "session") app.append(viewSession());
     if (state.view === "pick") app.append(viewPick());
     if (state.view === "waiting") app.append(waitingView());
+    if (state.view === "stale") app.append(staleView());
 
   }
   const bar = () => el("div", "bar", '<div class="mark">Z</div><div class="brand">ZMS 56</div><div class="tb" data-zmsf-close="1">إغلاق</div>');
@@ -411,6 +412,34 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
     if (fallbackCopy(text)) ok(); else toast('الكود: ' + text);
   }
 
+  /* ---------- the device's bank is older than the room's ---------- */
+  function staleView() {
+    const st = state.stale || {};
+    const w = el("div", "wrap");
+    const top = el("div", "top");
+    top.append(el("h1", null, "الأسئلة على جهازك قديمة"));
+    w.append(top);
+    const card = el("div", "card");
+    card.append(el("p", "sub", "نسخة الأسئلة اللي على جهازك مش زي اللي في الغرفة، فممكن يكون ناقص سؤال أو اتنين. نزّل النسخة الجديدة الأول وبعدين نرجع للاختبار."));
+    card.append(el("div", "hint", "النسخة عندك: " + esc(st.have || "—") + " · النسخة في الغرفة: " + esc(st.want || "—")));
+    w.append(card);
+    const go = el("button", "big", "نزّل الأسئلة وارجع للاختبار");
+    go.onclick = async function () {
+      go.textContent = "بينزّل…";
+      try { if (window.MQ && MQ.reloadBank) MQ.reloadBank(); } catch (e) {}
+      try { if (window.MQ && MQ.roomtest && MQ.roomtest.ensure) await MQ.roomtest.ensure(); } catch (e) {}
+      const t = (state.stale || {}).t;
+      state.stale = null;
+      if (t) { state.view = "session"; startTest(t); }
+      else { state.view = "session"; render(); }
+    };
+    w.append(go);
+    const back = el("button", "mini", "ارجع للغرفة");
+    back.onclick = function () { state.stale = null; state.view = "session"; render(); };
+    w.append(back);
+    return w;
+  }
+
   /* ---------- the room waits for the host to start the clock ---------- */
   function waitingView() {
     const r = state.room || {}, rnd = r.round || {};
@@ -460,6 +489,14 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
     { id: "end", label: "End module" },
   ];
 
+  /* which revision of the question bank this device is holding */
+  function bankRev() {
+    try {
+      return String((window.MQ && MQ.state && MQ.state.bank && MQ.state.bank.seed_rev) ||
+        localStorage.getItem("zms.bankrev") || "");
+    } catch (e) { return ""; }
+  }
+
   function sourceCount(id) {
     try { return (window.MQ && MQ.roomtest && MQ.roomtest.sourceCount) ? MQ.roomtest.sourceCount(id) : 0; } catch (e) { return 0; }
   }
@@ -487,7 +524,7 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
     } catch (e) { ids = []; }
     if (!ids.length) { alert("المصدر ده مفيهوش أسئلة على الجهاز ده."); render(); return; }
     try {
-      state.room = await api("start_round", { section: src.id, lesson: "*", qids: ids });
+      state.room = await api("start_round", { section: src.id, lesson: "*", qids: ids, rev: bankRev() });
       state.view = "waiting"; render();
     } catch (e) { alert("الاختبار مبدأش: " + e.message); render(); }
   }
@@ -499,6 +536,13 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
     close();
     /* every section loaded first: a paper is a list of ids, and a device that has not
        loaded the section behind an id would quietly drop that question */
+    const wantRev = t.rev || ((state.room && state.room.round) || {}).rev || "";
+    if (wantRev && bankRev() && String(wantRev) !== bankRev()) {
+      state.stale = { t: t, want: wantRev, have: bankRev() };
+      state.view = "stale";
+      if (sheetOpen()) render();
+      return;
+    }
     const go = function () {
       MQ.roomtest.start(t.ids || [], { code: store.room, no: t.no, part: t.part || 1, parts: t.parts || 1, chapterId: t.chapterId, lessonId: t.lessonId });
       /* back exactly where he stopped, not from the first question */
