@@ -417,7 +417,8 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
     const t = state.test; if (!t || t.done) return;
     t.done = true;
     const correct = scoreOf(Q);
-    setTimeout(() => paintResult(Q, correct), 40);
+    const paint = () => setTimeout(() => paintResult(Q, correct), 40);
+    Promise.resolve().then(() => poll()).then(paint)['catch'](paint);
     const host = !!((state.room && state.room.round && state.room.round.host));
     if (t.parts > 1 && t.part < t.parts && host) setTimeout(() => nextPart(), 1500);
   }

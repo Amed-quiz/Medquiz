@@ -11547,7 +11547,7 @@ html[data-theme="dark"] .mq-st-row.exact .bar span{background:#2f6fed}
       if (loadingFriends) return;
       loadingFriends = true;
       var sc = document.createElement('script');
-      sc.src = './friends.js?v=12';
+      sc.src = './friends.js?v=15';
       sc.onload = function () { loadingFriends = false; if (window.ZMS_FRIENDS) window.ZMS_FRIENDS.open(); };
       sc.onerror = function () { loadingFriends = false; };
       document.head.appendChild(sc);
@@ -11596,6 +11596,51 @@ html[data-theme="dark"] .mq-st-row.exact .bar span{background:#2f6fed}
   });
 })();
 </script>
+<script>
+/* The name a student typed, sent to the panel so a late name or a rename shows up there.
+   Latest row wins. Latin numerals only, and the name is never derived from the code. */
+(function () {
+  'use strict';
+  var URL = 'https://qcyorlpdqaupfznlmqjg.supabase.co/rest/v1/zms_names';
+  var KEY = 'sb_publishable_7A3mc3Mu-zMeaEIh9m2o-g_jgosynkH';
+  var SENT = 'medquiz.name_sent.v1';
+  function code() {
+    try { return String((window.__MQ_CODE && window.__MQ_CODE()) || '').toUpperCase(); } catch (e) { return ''; }
+  }
+  function latin(v) {
+    return String(v || '')
+      .replace(/[\u0660-\u0669]/g, function (d) { return String(d.charCodeAt(0) - 0x0660); })
+      .replace(/[\u06f0-\u06f9]/g, function (d) { return String(d.charCodeAt(0) - 0x06f0); });
+  }
+  function name() {
+    try {
+      var p = JSON.parse(localStorage.getItem('medquiz.me.v1') || 'null');
+      var n = (p && typeof p.name === 'string') ? p.name : '';
+      return latin(n).replace(/\s+/g, ' ').trim().slice(0, 24);
+    } catch (e) { return ''; }
+  }
+  function sync() {
+    var c = code(), n = name();
+    if (!c || !n) return;
+    var last = '';
+    try { last = localStorage.getItem(SENT) || ''; } catch (e) {}
+    if (last === c + '|' + n) return;
+    fetch(URL, {
+      method: 'POST',
+      headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      body: JSON.stringify([{ code: c, name: n }])
+    }).then(function (r) {
+      if (r.ok) { try { localStorage.setItem(SENT, c + '|' + n); } catch (e) {} }
+    })['catch'](function () {});
+  }
+  function tick() { try { sync(); } catch (e) {} }
+  setTimeout(tick, 1500);
+  setInterval(tick, 5000);
+  document.addEventListener('visibilitychange', tick);
+  window.addEventListener('storage', tick);
+})();
+</script>
 </body>
+
 
 </html>

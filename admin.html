@@ -37,6 +37,7 @@ input:focus{outline:2px solid #9db4d8;outline-offset:1px}
 .btn.outline{background:#fff;color:var(--navy);border-color:#c3d2e6}
 .btn.sm{width:auto;min-height:36px;padding:7px 12px;font-size:.83rem;margin:0}
 table{width:100%;border-collapse:collapse;font-size:.88rem}
+td.nm{max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.84rem}
 th{font-size:.72rem;font-weight:700;color:var(--muted);text-align:right;padding:0 6px 8px;
   border-bottom:1px solid var(--line);white-space:nowrap}
 td{padding:10px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
@@ -79,7 +80,7 @@ tr:last-child td{border-bottom:0}
     <p class="hint" id="sub">مرتبين بعدد الأسئلة في آخر 14 يوم.</p>
     <table>
       <thead>
-        <tr><th></th><th>الكود</th><th>أسئلة</th><th>آخر مرة</th></tr>
+        <tr><th></th><th>الكود</th><th>الاسم</th><th>أسئلة</th><th>آخر مرة</th></tr>
       </thead>
       <tbody id="rows"></tbody>
     </table>
@@ -94,7 +95,7 @@ tr:last-child td{border-bottom:0}
     <p class="hint">الإجمالي من أول يوم، مرتبين بعدد الأسئلة.</p>
     <table>
       <thead>
-        <tr><th></th><th>الكود</th><th>أسئلة</th><th>أجهزة</th><th>آخر مرة</th></tr>
+        <tr><th></th><th>الكود</th><th>الاسم</th><th>أسئلة</th><th>أجهزة</th><th>آخر مرة</th></tr>
       </thead>
       <tbody id="codeRows"></tbody>
     </table>
@@ -136,6 +137,14 @@ tr:last-child td{border-bottom:0}
     return 'من ' + d + ' أيام';
   }
 
+  function nmCell(v) {
+    var t = String(v == null ? '' : v).slice(0, 24);
+    if (!t) return '\u2014';
+    return t.replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
   function maskCode(hint) {
     /* never the whole code: the last three characters only, the same rule the panel already uses */
     var h = String(hint || '');
@@ -155,20 +164,22 @@ tr:last-child td{border-bottom:0}
       return '<tr>' +
         '<td class="rank' + (i < 3 ? ' top' : '') + '">' + (i + 1) + '</td>' +
         '<td><div class="who"><span class="cd">' + maskCode(r.hint) + '</span></div></td>' +
+        '<td class="nm" dir="auto">' + nmCell(r.name) + '</td>' +
         '<td class="num">' + (r.answers14 || 0) + '</td>' +
         '<td class="seen">' + ago(r.last_at) + '</td>' +
         '</tr>';
-    }).join('') || '<tr><td colspan="4" style="text-align:center;color:#5b6b85;padding:18px 0">مفيش بيانات لسه</td></tr>';
+    }).join('') || '<tr><td colspan="5" style="text-align:center;color:#5b6b85;padding:18px 0">مفيش بيانات لسه</td></tr>';
 
     $('codeRows').innerHTML = all.map(function (r, i) {
       return '<tr>' +
         '<td class="rank' + (i < 3 ? ' top' : '') + '">' + (i + 1) + '</td>' +
         '<td><div class="who"><span class="cd">' + maskCode(r.hint) + '</span></div></td>' +
+        '<td class="nm" dir="auto">' + nmCell(r.name) + '</td>' +
         '<td class="num">' + (r.answers || 0) + '</td>' +
         '<td class="num" style="color:#8b97aa">\u2014</td>' +
         '<td class="seen">' + ago(r.last_at) + '</td>' +
         '</tr>';
-    }).join('') || '<tr><td colspan="5" style="text-align:center;color:#5b6b85;padding:18px 0">مفيش بيانات لسه</td></tr>';
+    }).join('') || '<tr><td colspan="6" style="text-align:center;color:#5b6b85;padding:18px 0">مفيش بيانات لسه</td></tr>';
 
     var t = data.totals || {};
     $('codesTot').textContent = (t.codes || codes.length) + ' كود \u00b7 ' + (t.answers || 0) + ' سؤال';
