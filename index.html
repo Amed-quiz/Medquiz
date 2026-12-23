@@ -11777,6 +11777,14 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
 (function () {
   'use strict';
   var loadingFriends = false;
+  /* someone already in a room: bring the room script in at load, so the clock can show */
+  try {
+    if (localStorage.getItem('zmsf_room')) {
+      var pre = document.createElement('script');
+      pre.src = './friends.js?v=15';
+      document.head.appendChild(pre);
+    }
+  } catch (e) {}
   document.addEventListener('click', function (e) {
     var f = e.target.closest('[data-friends]');
     if (f) {
@@ -11977,7 +11985,7 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
    running, and losing that would be worse than one more minute of the old build. */
 (function () {
   'use strict';
-  var BUILD = 'zms56-v21';
+  var BUILD = 'zms56-v22';
   var checking = false;
   var bar = null;
 

@@ -362,16 +362,18 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
     document.documentElement.style.overflow = "hidden";
     if (state.watch) { clearInterval(state.watch); state.watch = null; }
     if (!store.room) { state.view = "home"; render(); return; }
-    try { state.room = await api("state"); } catch (e) { state.view = "home"; render(); return; }
-    state.unread = 0;
-    const rd = state.room && state.room.round;
-    if (rd && rd.waiting) { state.view = "waiting"; state.sig = ""; render(); return; }
+    let fresh = null;
+    try { fresh = await api("state"); } catch (e) { state.view = "home"; render(); return; }
+    state.room = fresh; state.timerAt = Date.now(); state.unread = 0;
+    const rd = fresh && fresh.round;
     if (rd && rd.started_at) {
       const onPaper = window.MQ && MQ.state && MQ.state.quiz && MQ.state.quiz.room;
-      if (onPaper) { state.view = "session"; startPolling(); return; }   /* already in front of him */
+      /* the paper is already the page he is looking at: get the sheet out of its way */
+      if (onPaper) { state.test = state.test || { no: rd.no, chapterId: rd.section, lessonId: rd.lesson, part: rd.part, parts: rd.parts, done: false }; close(); return; }
       startTest({ chapterId: rd.section, lessonId: rd.lesson, no: rd.no, ids: rd.ids, part: rd.part, parts: rd.parts });
       return;
     }
+    if (rd && rd.waiting) { state.view = "waiting"; state.sig = ""; render(); return; }
     state.view = "session"; state.sig = ""; render();
   }
 
@@ -633,9 +635,10 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
           if (fresh) state.unread = (state.unread || 0) + fresh;
         }
       }
+      const looking = sheetOpen();
       if (r.round && r.round.waiting) {
-        if (state.view === "session" || (state.view !== "waiting" && state.view !== "pick" && !state.test)) { state.view = "waiting"; state.sig = ""; render(); }
-      } else if (r.round && (!state.test || r.round.part > state.test.part)) {
+        if (looking && (state.view === "session" || (state.view !== "waiting" && state.view !== "pick" && !state.test))) { state.view = "waiting"; state.sig = ""; render(); }
+      } else if (r.round && looking && (!state.test || r.round.part > state.test.part)) {
         startTest({ chapterId: r.round.section, lessonId: r.round.lesson, no: r.round.no, ids: r.round.ids, part: r.round.part, parts: r.round.parts });
       }
       /* only redraw the room when something on it actually changed */
@@ -710,6 +713,18 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
       state.watch = setInterval(function () { if (!document.hidden) poll(); }, 20000);
       pillTick();
     }
+  }
+
+  /* a device that is already in a room shows the clock without the sheet being opened,
+     so a reload or a return later does not lose it */
+  if (store.room) {
+    try {
+      mount();
+      const root = document.getElementById("zmsf-root");
+      if (root) root.style.display = "none";
+      if (!state.watch) state.watch = setInterval(function () { if (!document.hidden) poll(); }, 20000);
+      setTimeout(function () { poll(); pillTick(); }, 1200);
+    } catch (e) {}
   }
 
   window.ZMS_FRIENDS_APP = { render, state, api, store, startPolling, stopPolling, open, close };
