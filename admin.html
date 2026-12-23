@@ -51,6 +51,10 @@ tr:last-child td{border-bottom:0}
 .num{font-family:var(--serif);font-size:1rem;color:var(--navy);font-variant-numeric:tabular-nums;text-align:center}
 .seen{font-size:.75rem;color:var(--muted);white-space:nowrap}
 .foot{text-align:center;font-size:.75rem;color:var(--muted);padding:6px 0 22px}
+.tab{border:1px solid var(--line);background:#fff;color:var(--navy);border-radius:999px;padding:7px 12px;
+  font:inherit;font-size:.8rem;font-weight:650;cursor:pointer;white-space:nowrap}
+.tab.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.empty{text-align:center;color:var(--muted);padding:22px 0;font-size:.86rem}
 .bar2{display:flex;align-items:center;gap:8px;margin:0 0 10px}
 .bar2 .sp{flex:1}
 .err{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:var(--bad-bg);color:var(--bad);font-size:.83rem}
@@ -73,33 +77,18 @@ tr:last-child td{border-bottom:0}
 
   <section class="card" id="list" hidden>
     <div class="bar2">
-      <h2 style="margin:0">أنشط الطلبة</h2>
+      <button class="tab on" data-tab="today">النشطين النهاردة</button>
+      <button class="tab" data-tab="days">أعلى النشطين في 14 يوم</button>
       <span class="sp"></span>
       <button class="btn outline sm" id="refresh">تحديث</button>
     </div>
-    <p class="hint" id="sub">مرتبين بعدد الأسئلة في آخر 14 يوم.</p>
+    <p class="hint" id="sub"></p>
     <table>
       <thead>
         <tr><th></th><th>الكود</th><th>الاسم</th><th>أسئلة</th><th>آخر مرة</th></tr>
       </thead>
       <tbody id="rows"></tbody>
     </table>
-  </section>
-
-  <section class="card" id="codesCard" hidden>
-    <div class="bar2">
-      <h2 style="margin:0">أعلى الأكواد</h2>
-      <span class="sp"></span>
-      <span class="seen" id="codesTot"></span>
-    </div>
-    <p class="hint">الإجمالي من أول يوم، مرتبين بعدد الأسئلة.</p>
-    <table>
-      <thead>
-        <tr><th></th><th>الكود</th><th>الاسم</th><th>أسئلة</th><th>أجهزة</th><th>آخر مرة</th></tr>
-      </thead>
-      <tbody id="codeRows"></tbody>
-    </table>
-    <p class="hint" style="margin:12px 0 0">الأجهزة مش متسجلة لكل كود لسه، فعمود الأجهزة فاضي. بيتملى لوحده أول ما الإجابات تبدأ تتحمل الكود.</p>
   </section>
 
   <div class="foot">ZMS 56 — لوحة المتابعة. مفيش أسماء إيميل ولا أكواد كاملة بتظهر هنا.</div>
@@ -114,15 +103,15 @@ tr:last-child td{border-bottom:0}
   var $ = function (id) { return document.getElementById(id); };
 
   var SAMPLE = { codes: [
-    { hint: 'ZMS-TDWJ-J7R', answers: 207, answers14: 207, last_at: new Date(Date.now() - 4 * 60000).toISOString() },
-    { hint: 'ZMS-XEEJ-58Q', answers: 83, answers14: 83, last_at: new Date(Date.now() - 106 * 60000).toISOString() },
-    { hint: 'ZMS-PJZQ-GVW', answers: 83, answers14: 83, last_at: new Date(Date.now() - 281 * 60000).toISOString() },
+    { hint: 'ZMS-TDWJ-J7R', name: 'طالب', answers: 207, answers14: 207, answersToday: 63, last_at: new Date(Date.now() - 4 * 60000).toISOString() },
+    { hint: 'ZMS-XEEJ-58Q', answers: 83, answers14: 83, answersToday: 12, last_at: new Date(Date.now() - 106 * 60000).toISOString() },
+    { hint: 'ZMS-PJZQ-GVW', answers: 83, answers14: 83, answersToday: 0, last_at: new Date(Date.now() - 281 * 60000).toISOString() },
     { hint: 'ZMS-Q6MK-S5R', answers: 56, answers14: 56, last_at: new Date(Date.now() - 258 * 60000).toISOString() },
     { hint: 'ZMS-V7NS-CST', answers: 54, answers14: 54, last_at: new Date(Date.now() - 350 * 60000).toISOString() },
     { hint: 'ZMS-8KQ2-M4T', answers: 41, answers14: 41, last_at: new Date(Date.now() - 400 * 60000).toISOString() },
     { hint: 'ZMS-H3LP-R9W', answers: 37, answers14: 37, last_at: new Date(Date.now() - 500 * 60000).toISOString() },
     { hint: 'ZMS-6TNB-K2V', answers: 29, answers14: 29, last_at: new Date(Date.now() - 620 * 60000).toISOString() }
-  ], totals: { codes: 47, answers: 1046 } };
+  ], totals: { codes: 47, answers: 1046, today: 75, todayCodes: 2 } };
 
   function ago(iso) {
     var ms = Date.now() - new Date(iso).getTime();
@@ -151,42 +140,49 @@ tr:last-child td{border-bottom:0}
     return 'ZMS-\u2022\u2022\u2022' + (h ? h.slice(-3) : '');
   }
 
+  var TAB = /[?&]tab=days/.test(location.search) ? 'days' : 'today';
+  var LAST = null;
+
+  function rowsHtml(list, key) {
+    return list.map(function (r, i) {
+      return '<tr>' +
+        '<td class="rank' + (i < 3 ? ' top' : '') + '">' + (i + 1) + '</td>' +
+        '<td><div class="who"><span class="cd">' + maskCode(r.hint) + '</span></div></td>' +
+        '<td class="nm' + (r.name ? '' : ' none') + '" dir="auto">' + (r.name ? nmCell(r.name) : 'مفيش اسم') + '</td>' +
+        '<td class="num">' + (r[key] || 0) + '</td>' +
+        '<td class="seen">' + ago(r.last_at) + '</td>' +
+        '</tr>';
+    }).join('');
+  }
+
+  function paint(data) {
+    var codes = (data && data.codes) || [];
+    var t = (data && data.totals) || {};
+    var today = codes.filter(function (c) { return (c.answersToday || 0) > 0; })
+      .sort(function (a, b) { return (b.answersToday || 0) - (a.answersToday || 0) || String(b.last_at).localeCompare(String(a.last_at)); });
+    var days = codes.filter(function (c) { return (c.answers14 || 0) > 0; })
+      .sort(function (a, b) { return (b.answers14 || 0) - (a.answers14 || 0) || String(b.last_at).localeCompare(String(a.last_at)); });
+
+    Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
+      b.classList.toggle('on', b.getAttribute('data-tab') === TAB);
+    });
+
+    if (TAB === 'today') {
+      $('sub').textContent = 'من أول النهاردة (بتوقيت القاهرة) · ' + (t.today || 0) + ' سؤال من ' + (t.todayCodes || 0) + ' كود';
+      $('rows').innerHTML = rowsHtml(today, 'answersToday') ||
+        '<tr><td colspan="5" class="empty">مفيش نشاط النهاردة لسه.</td></tr>';
+    } else {
+      $('sub').textContent = 'آخر 14 يوم · ' + (t.answers || 0) + ' سؤال من ' + (t.codes || 0) + ' كود';
+      $('rows').innerHTML = rowsHtml(days, 'answers14') ||
+        '<tr><td colspan="5" class="empty">مفيش نشاط في آخر 14 يوم.</td></tr>';
+    }
+  }
+
   function render(data) {
-    var codes = data.codes || [];
-    var recent = codes.slice().sort(function (a, b) {
-      return (b.answers14 || 0) - (a.answers14 || 0) || String(b.last_at).localeCompare(String(a.last_at));
-    }).slice(0, 20);
-    var all = codes.slice().sort(function (a, b) {
-      return (b.answers || 0) - (a.answers || 0) || String(b.last_at).localeCompare(String(a.last_at));
-    }).slice(0, 20);
-
-    $('rows').innerHTML = recent.map(function (r, i) {
-      return '<tr>' +
-        '<td class="rank' + (i < 3 ? ' top' : '') + '">' + (i + 1) + '</td>' +
-        '<td><div class="who"><span class="cd">' + maskCode(r.hint) + '</span></div></td>' +
-        '<td class="nm" dir="auto">' + nmCell(r.name) + '</td>' +
-        '<td class="num">' + (r.answers14 || 0) + '</td>' +
-        '<td class="seen">' + ago(r.last_at) + '</td>' +
-        '</tr>';
-    }).join('') || '<tr><td colspan="5" style="text-align:center;color:#5b6b85;padding:18px 0">مفيش بيانات لسه</td></tr>';
-
-    $('codeRows').innerHTML = all.map(function (r, i) {
-      return '<tr>' +
-        '<td class="rank' + (i < 3 ? ' top' : '') + '">' + (i + 1) + '</td>' +
-        '<td><div class="who"><span class="cd">' + maskCode(r.hint) + '</span></div></td>' +
-        '<td class="nm" dir="auto">' + nmCell(r.name) + '</td>' +
-        '<td class="num">' + (r.answers || 0) + '</td>' +
-        '<td class="num" style="color:#8b97aa">\u2014</td>' +
-        '<td class="seen">' + ago(r.last_at) + '</td>' +
-        '</tr>';
-    }).join('') || '<tr><td colspan="6" style="text-align:center;color:#5b6b85;padding:18px 0">مفيش بيانات لسه</td></tr>';
-
-    var t = data.totals || {};
-    $('codesTot').textContent = (t.codes || codes.length) + ' كود \u00b7 ' + (t.answers || 0) + ' سؤال';
-
+    LAST = data || { codes: [] };
+    paint(LAST);
     $('gate').hidden = true;
     $('list').hidden = false;
-    $('codesCard').hidden = false;
   }
 
   function load(token) {
@@ -221,6 +217,13 @@ tr:last-child td{border-bottom:0}
       $('state').className = 'pill bad';
     });
   }
+
+  Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
+    b.addEventListener('click', function () {
+      TAB = b.getAttribute('data-tab');
+      if (LAST) paint(LAST); else { $('gate').hidden = false; }
+    });
+  });
 
   $('go').addEventListener('click', function () {
     var v = $('token').value.trim();
