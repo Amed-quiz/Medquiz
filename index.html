@@ -11743,6 +11743,54 @@ html[data-theme="dark"] .mq-st-row.exact .bar span{background:#2f6fed}
 })();
 
 </script>
+<script>
+/* ---- explanations are text: a few questions carry {expl: "..."} instead of a string ---- */
+(function () {
+  'use strict';
+
+  function text(e) {
+    if (e == null) return '';
+    if (typeof e === 'string') return e;
+    if (typeof e === 'object') {
+      var t = e.expl || e.text || e.en || e.ar || '';
+      return typeof t === 'string' ? t : '';
+    }
+    return String(e);
+  }
+
+  function fixQuestion(q) {
+    if (!q || typeof q !== 'object') return false;
+    if (q.explanation && typeof q.explanation === 'object') { q.explanation = text(q.explanation); return true; }
+    if (q.explanation != null && typeof q.explanation !== 'string') { q.explanation = String(q.explanation); return true; }
+    return false;
+  }
+
+  function fixList(list) {
+    if (!Array.isArray(list)) return 0;
+    var n = 0;
+    for (var i = 0; i < list.length; i++) if (fixQuestion(list[i])) n++;
+    return n;
+  }
+
+  /* sections arrive one at a time; sweep whenever the bank grows */
+  var seen = -1;
+  function sweep() {
+    var S = window.MQ && window.MQ.state;
+    if (!S || !S.bank || !Array.isArray(S.bank.questions)) return;
+    var n = S.bank.questions.length;
+    if (n === seen) return;
+    seen = n;
+    fixList(S.bank.questions);
+  }
+
+  setInterval(sweep, 200);
+  window.addEventListener('hashchange', function () { setTimeout(sweep, 120); });
+  window.addEventListener('load', sweep);
+  setTimeout(sweep, 600);
+  window.__MQ_FIX_EXPL = function () { seen = -1; sweep(); };
+})();
+
+</script>
 </body>
 
 
