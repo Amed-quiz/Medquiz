@@ -8332,6 +8332,10 @@ MQ.boot();
       '<span class="en-t">' + esc(window.MQ_POSTER.label || 'Posters') + '</span>' +
       '<span class="en-d">His own posters, one page per topic. Open one and read it at your own pace.</span>' +
       '<span class="en-c">' + (window.MQ_POSTER.open ? '25 posters · open' : 'Not attached yet') + '</span></button>';
+    h += '<button class="entry" data-friends="1">' +
+      '<span class="en-t">Study with friends</span>' +
+      '<span class="en-d">A room with a code, a shared clock and a chat. Up to five seats, nobody has to give a name.</span>' +
+      '<span class="en-c">Up to 5 people \u00b7 30 to 120 minutes \u00b7 a shared round of 25 questions</span></button>';
     h += '<button class="entry" data-go="#/end/paed/questions">' +
       '<span class="en-t">Questions</span>' +
       '<span class="en-d">' + n + ' multiple-choice questions on the midterm curriculum, split across 3 sources: AI, previous years, and the department + El Ghamry.</span>' +
@@ -11036,6 +11040,104 @@ html[data-theme="dark"] .mq-st-row.exact .bar span{background:#2f6fed}
     return h;
   }
 
+  /* ---- the day card: three stops, each one a control ---- */
+  function railTicks() { try { return JSON.parse(localStorage.getItem('medquiz.endplan.days.v1') || '{}') || {}; } catch (e) { return {}; } }
+  function railSaveTicks(v) { try { localStorage.setItem('medquiz.endplan.days.v1', JSON.stringify(v)); } catch (e) {} }
+  function railTargets() { try { return JSON.parse(localStorage.getItem('medquiz.endplan.targets.v1') || '{}') || {}; } catch (e) { return {}; } }
+  function railSaveTargets(v) { try { localStorage.setItem('medquiz.endplan.targets.v1', JSON.stringify(v)); } catch (e) {} }
+  function railPulls() { try { return JSON.parse(localStorage.getItem('medquiz.endplan.pull.v1') || '[]') || []; } catch (e) { return []; } }
+  function railSavePulls(v) { try { localStorage.setItem('medquiz.endplan.pull.v1', JSON.stringify(v)); } catch (e) {} }
+  function railLessonsOf(plan, i, pulls) {
+    var out = [];
+    (plan[i] ? plan[i].lessons : []).forEach(function (l) {
+      var moved = false;
+      for (var k = 0; k < pulls.length; k++) if (pulls[k].id === l.id) moved = true;
+      if (!moved) out.push(l);
+    });
+    pulls.forEach(function (p) {
+      if (p.to !== i) return;
+      var src = plan[p.from];
+      if (!src) return;
+      src.lessons.forEach(function (l) { if (l.id === p.id) out.push({ id: l.id, t: l.t, p: l.p, s: l.s, from: p.from }); });
+    });
+    return out;
+  }
+  function railPages(ls) { return ls.reduce(function (a, l) { return a + l.p; }, 0); }
+  function railQuestions(ls) {
+    var dens = density(), q = 0;
+    ls.forEach(function (l) { q += (dens[topicOf(l.s)] || 0) * l.p; });
+    return Math.round(q);
+  }
+  function renderRail(plan, st) {
+    var T = railTicks(), P = railPulls(), TG = railTargets();
+    var h = '<div class="pr">';
+    plan.forEach(function (d) {
+      var ls = railLessonsOf(plan, d.i, P);
+      var pages = railPages(ls), qs = railQuestions(ls);
+      var done = !!(T[d.i + ':s1'] && T[d.i + ':s2'] && T[d.i + ':s3']);
+      var next = plan[d.i + 1];
+      h += '<section class="pr-day' + (done ? ' done' : '') + '">';
+      h += '<div class="pr-head"><b>Day ' + (d.i + 1) + '</b>' + (done ? '<span class="pr-badge">Done</span>' : '') + '<i>' + esc(d.label) + '</i></div>';
+      h += '<div class="pr-rail">';
+      /* 1 study */
+      h += '<div class="pr-stop s1' + (T[d.i + ':s1'] ? ' on' : '') + '">' +
+        '<button class="pr-dot" data-mptick="' + d.i + ':s1" aria-label="' + (T[d.i + ':s1'] ? 'Mark study not done' : 'Mark study done') + '">' + (T[d.i + ':s1'] ? '✓' : '1') + '</button>' +
+        '<h3>Study' + (ls.length ? ' \u00b7 ' + ls.length + (ls.length === 1 ? ' lesson' : ' lessons') : '') + '</h3>';
+      var target = Number(TG[d.i] || 0) || pages;
+      var short = Math.max(0, target - pages);
+      if (ls.length) {
+        ls.forEach(function (l) {
+          h += '<div class="pr-li"><span>' + esc(l.t) + '</span><i>' + l.p + 'p</i>' +
+            (l.from !== undefined ? '<em class="pr-tag">from day ' + (l.from + 1) + '</em><button class="pr-back" data-mpback="' + esc(l.id) + '">put back</button>' : '') + '</div>';
+        });
+      } else {
+        h += '<div class="pr-li muted">Nothing left here</div>';
+      }
+      h += '<div class="pr-tgt" role="group" aria-label="Pages you want to study today">' +
+        '<button class="pr-step" data-mppage="' + d.i + ':-5" aria-label="Fewer pages">\u2212</button>' +
+        '<button class="pr-num" data-mppage="' + d.i + ':reset" aria-label="Back to the pages the plan gives this day"><b>' + target + '</b><em>pages</em></button>' +
+        '<button class="pr-step" data-mppage="' + d.i + ':5" aria-label="More pages">+</button>' +
+        '</div>';
+      if (TG[d.i] !== undefined && target > 0) {
+        var got = Math.min(pages, target);
+        h += '<div class="pr-bar"><i style="width:' + Math.round(100 * got / Math.max(1, target)) + '%"></i></div>' +
+          '<div class="pr-cap">' + got + ' of ' + target + ' pages' + (pages > target ? ' \u00b7 ' + (pages - target) + ' over your target' : '') + '</div>';
+      }
+      if (short) h += '<div class="pr-short">' + short + ' pages short \u00b7 take them from day ' + (d.i + 2) + ' below</div>';
+      h += '</div>';
+      /* 2 revision */
+      h += '<div class="pr-stop s2' + (T[d.i + ':s2'] ? ' on' : '') + '">' +
+        '<button class="pr-dot" data-mptick="' + d.i + ':s2" aria-label="' + (T[d.i + ':s2'] ? 'Mark revision not done' : 'Mark revision done') + '">' + (T[d.i + ':s2'] ? '✓' : '2') + '</button>' +
+        '<h3>Revision</h3>';
+      h += d.revisionPages
+        ? '<div class="pr-li"><span>Old pages due</span><i>' + d.revisionPages + 'p</i></div><span class="pr-pill rev">' + d.revisionPages + ' pages</span>'
+        : '<div class="pr-li muted">No old pages due today</div>';
+      h += '</div>';
+      /* 3 questions */
+      h += '<div class="pr-stop s3' + (T[d.i + ':s3'] ? ' on' : '') + '">' +
+        '<button class="pr-dot" data-mptick="' + d.i + ':s3" aria-label="' + (T[d.i + ':s3'] ? 'Mark questions not done' : 'Mark questions done') + '">' + (T[d.i + ':s3'] ? '✓' : '3') + '</button>' +
+        '<h3>Questions</h3>' +
+        '<div class="pr-li"><span>Estimated</span><i>' + qs + ' questions</i></div>' +
+        '<button class="pr-start" data-go="#/end/paed/questions">Start the questions \u2192</button>';
+      h += '</div>';
+      h += '</div>';
+      /* pulling from the next day only once this day is finished */
+      if ((done || short) && next) {
+        var left = railLessonsOf(plan, next.i, P);
+        h += '<div class="pr-pull"><h4>From day ' + (next.i + 1) + '</h4>';
+        if (!left.length) h += '<p class="pr-none">Nothing left on day ' + (next.i + 1) + '</p>';
+        left.forEach(function (l) {
+          h += '<div class="pr-pi"><span>' + esc(l.t) + '</span><i>' + l.p + 'p</i>' +
+            '<button class="pr-take" data-mppull="' + esc(l.id) + '" data-from="' + next.i + '" data-to="' + d.i + '">take it</button></div>';
+        });
+        h += '</div>';
+      }
+      h += '</section>';
+    });
+    h += '</div>';
+    return h;
+  }
+
   var planWaits = 0;
   function renderPlan() {
     /* the lesson list comes from the app's plan module, which can land a tick
@@ -11051,7 +11153,7 @@ html[data-theme="dark"] .mq-st-row.exact .bar span{background:#2f6fed}
     var h = '<h1>Study plan</h1>';
     h += '<p class="hint" style="margin-top:-6px">Tell it how many days you have. It gives each day whole lessons and keeps the day before the exam for revision.</p>';
     h += controls(st);
-    h += renderB(plan, st);
+    h += renderRail(plan, st);
     h += '<div class="btn-row" style="margin-top:16px"><button class="btn btn-outline" data-go="#/end/paed">Back</button></div>';
     return h;
   }
@@ -11110,6 +11212,48 @@ html[data-theme="dark"] .mq-st-row.exact .bar span{background:#2f6fed}
     '.pb-sheet{margin-top:14px}' +
     '.pb-sheet-in{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px}' +
     '.pb-sheet-head{font-family:var(--serif);color:var(--navy);font-size:1.02rem;margin-bottom:4px}' +
+    '.pr{display:flex;flex-direction:column;gap:11px}' +
+    '.pr-day{background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:12px}' +
+    '.pr-head{display:flex;align-items:center;gap:8px;margin-bottom:9px}' +
+    '.pr-head b{font-family:var(--serif);font-size:.95rem;color:var(--navy)}' +
+    '.pr-head i{font-style:normal;font-size:.7rem;color:var(--muted);margin-left:auto}' +
+    '.pr-badge{font-size:.62rem;font-weight:700;color:var(--ok);background:#eaf6ef;border:1px solid #cbe7d6;border-radius:999px;padding:2px 7px}' +
+    '.pr-rail{position:relative;padding-left:26px}' +
+    '.pr-rail:before{content:"";position:absolute;left:9px;top:6px;bottom:6px;width:2px;background:var(--line)}' +
+    '.pr-stop{position:relative;margin-bottom:12px}' +
+    '.pr-stop:last-child{margin-bottom:0}' +
+    '.pr-dot{position:absolute;left:-26px;top:1px;width:20px;height:20px;border-radius:50%;background:#fff;border:2px solid var(--navy);display:grid;place-items:center;font-size:.62rem;font-weight:700;color:var(--navy);font-family:inherit;padding:0;cursor:pointer}' +
+    '.pr-stop.s2 .pr-dot{border-color:var(--rest);color:var(--rest)}' +
+    '.pr-stop.s3 .pr-dot{border-color:var(--ok);color:var(--ok)}' +
+    '.pr-stop.on .pr-dot{background:var(--navy);color:#fff;border-color:var(--navy)}' +
+    '.pr-stop.s2.on .pr-dot{background:var(--rest);border-color:var(--rest)}' +
+    '.pr-stop.s3.on .pr-dot{background:var(--ok);border-color:var(--ok)}' +
+    '.pr-stop h3{font-size:.78rem;color:var(--navy);margin:0 0 4px;font-weight:700}' +
+    '.pr-stop.on h3{color:var(--muted)}' +
+    '.pr-li{display:flex;align-items:center;gap:7px;font-size:.78rem;margin-bottom:5px}' +
+    '.pr-li i{font-style:normal;font-size:.72rem;color:var(--muted);white-space:nowrap}' +
+    '.pr-li.muted{color:var(--muted);font-size:.74rem}' +
+    '.pr-tag{font-style:normal;font-size:.6rem;font-weight:700;border-radius:6px;padding:2px 6px;background:#eaf6ef;color:var(--ok);white-space:nowrap}' +
+    '.pr-back{border:0;background:none;color:var(--muted);font-family:inherit;font-size:.62rem;font-weight:700;text-decoration:underline;padding:0;cursor:pointer}' +
+    '.pr-pill{display:inline-flex;align-items:center;gap:5px;font-size:.68rem;font-weight:700;color:var(--navy);background:var(--pale);border-radius:999px;padding:4px 9px;margin-top:6px}' +
+    '.pr-tgt{display:inline-flex;align-items:center;gap:2px;background:var(--pale);border:1px solid #dbe6f5;border-radius:999px;padding:3px;margin-top:6px}' +
+    '.pr-step{width:26px;height:26px;border-radius:50%;border:0;background:#fff;color:var(--navy);font-family:inherit;font-size:.95rem;font-weight:700;line-height:1;display:grid;place-items:center;cursor:pointer;box-shadow:0 1px 2px rgba(15,36,77,.10)}' +
+    '.pr-step:active{transform:scale(.94)}' +
+    '.pr-num{border:0;background:transparent;font-family:inherit;display:flex;align-items:baseline;gap:4px;padding:0 8px;cursor:pointer;color:var(--navy)}' +
+    '.pr-num b{font-family:var(--serif);font-size:1rem;font-weight:700}' +
+    '.pr-num em{font-style:normal;font-size:.62rem;color:var(--muted);font-weight:700}' +
+    '.pr-bar{width:100%;max-width:190px;height:4px;border-radius:99px;background:#e6ecf6;overflow:hidden;margin:7px 0 3px}' +
+    '.pr-bar i{display:block;height:100%;background:var(--navy);opacity:.85}' +
+    '.pr-cap{font-size:.64rem;color:var(--muted)}' +
+    '.pr-short{font-size:.68rem;color:var(--rest);font-weight:700;margin-top:4px}' +
+    '.pr-pill.rev{background:#fdf3e6;color:#b5761a}' +
+    '.pr-start{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:999px;padding:8px 14px;background:var(--navy);color:#fff;font-family:inherit;font-size:.76rem;font-weight:700;margin-top:8px;cursor:pointer}' +
+    '.pr-pull{border-top:1px dashed #cdd9ec;margin-top:11px;padding-top:9px}' +
+    '.pr-pull h4{font-size:.7rem;color:var(--muted);margin:0 0 7px;font-weight:700}' +
+    '.pr-pi{display:flex;align-items:center;gap:7px;font-size:.76rem;margin-bottom:6px}' +
+    '.pr-pi i{font-style:normal;font-size:.7rem;color:var(--muted)}' +
+    '.pr-take{margin-left:auto;border:1px solid #c3d2e6;background:#fff;color:var(--navy);border-radius:8px;padding:5px 9px;font-family:inherit;font-size:.68rem;font-weight:700;cursor:pointer}' +
+    '.pr-none{font-size:.7rem;color:var(--muted);margin:0}' +
     '.mp-soon{opacity:.78;cursor:default}' +
     '.mp-soon-go{display:inline-flex;align-items:center;gap:6px}' +
     '.mp-flame{vertical-align:-2px}' +
@@ -11293,5 +11437,68 @@ html[data-theme="dark"] .mq-st-row.exact .bar span{background:#2f6fed}
 })();
 
 </script>
+<script>
+/* Study with friends card + the day card's controls */
+(function () {
+  'use strict';
+  var loadingFriends = false;
+  document.addEventListener('click', function (e) {
+    var f = e.target.closest('[data-friends]');
+    if (f) {
+      e.preventDefault();
+      if (window.ZMS_FRIENDS && window.ZMS_FRIENDS.open) { window.ZMS_FRIENDS.open(); return; }
+      if (loadingFriends) return;
+      loadingFriends = true;
+      var sc = document.createElement('script');
+      sc.src = './friends.js?v=12';
+      sc.onload = function () { loadingFriends = false; if (window.ZMS_FRIENDS) window.ZMS_FRIENDS.open(); };
+      sc.onerror = function () { loadingFriends = false; };
+      document.head.appendChild(sc);
+      return;
+    }
+    var tk = e.target.closest('[data-mptick]');
+    if (tk) {
+      e.preventDefault();
+      var k = tk.getAttribute('data-mptick');
+      var v = {}; try { v = JSON.parse(localStorage.getItem('medquiz.endplan.days.v1') || '{}') || {}; } catch (err) {}
+      if (v[k]) delete v[k]; else v[k] = 1;
+      try { localStorage.setItem('medquiz.endplan.days.v1', JSON.stringify(v)); } catch (err) {}
+      if (window.MQ && MQ.render) MQ.render();
+      return;
+    }
+    var pg = e.target.closest('[data-mppage]');
+    if (pg) {
+      e.preventDefault();
+      var bits = pg.getAttribute('data-mppage').split(':');
+      var di = bits[0], delta = bits[1];
+      var tg = {}; try { tg = JSON.parse(localStorage.getItem('medquiz.endplan.targets.v1') || '{}') || {}; } catch (err) {}
+      if (delta === 'reset') delete tg[di];
+      else tg[di] = Math.max(0, (Number(tg[di]) || 0) + Number(delta));
+      try { localStorage.setItem('medquiz.endplan.targets.v1', JSON.stringify(tg)); } catch (err) {}
+      if (window.MQ && MQ.render) MQ.render();
+      return;
+    }
+    var pull = e.target.closest('[data-mppull]');
+    if (pull) {
+      e.preventDefault();
+      var arr = []; try { arr = JSON.parse(localStorage.getItem('medquiz.endplan.pull.v1') || '[]') || []; } catch (err) {}
+      arr.push({ id: pull.getAttribute('data-mppull'), from: Number(pull.getAttribute('data-from')), to: Number(pull.getAttribute('data-to')) });
+      try { localStorage.setItem('medquiz.endplan.pull.v1', JSON.stringify(arr)); } catch (err) {}
+      if (window.MQ && MQ.render) MQ.render();
+      return;
+    }
+    var back = e.target.closest('[data-mpback]');
+    if (back) {
+      e.preventDefault();
+      var id = back.getAttribute('data-mpback');
+      var arr2 = []; try { arr2 = JSON.parse(localStorage.getItem('medquiz.endplan.pull.v1') || '[]') || []; } catch (err) {}
+      arr2 = arr2.filter(function (x) { return x.id !== id; });
+      try { localStorage.setItem('medquiz.endplan.pull.v1', JSON.stringify(arr2)); } catch (err) {}
+      if (window.MQ && MQ.render) MQ.render();
+    }
+  });
+})();
+</script>
 </body>
+
 </html>
