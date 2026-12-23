@@ -1254,7 +1254,9 @@ window.MQ_POSTER = window.MQ_POSTER || {
   }
 
   function roomStart(ids, meta) {
-    var qs = (ids || []).map(function (id) { return qById(id); }).filter(Boolean);
+    var byId = {};
+    (S.bank.questions || []).forEach(function (q) { byId[q.id] = q; });
+    var qs = (ids || []).map(function (id) { return byId[id]; }).filter(Boolean);
     S.quiz = {
       questions: qs, i: 0, answers: new Array(qs.length).fill(null),
       catId: null, chapterId: (meta && meta.chapterId) || null,
@@ -2021,7 +2023,7 @@ window.MQ_POSTER = window.MQ_POSTER || {
       return;
     }
     var html;
-    if (r[0] !== 'quiz') S.quiz = null;
+    if (r[0] !== 'quiz' && r[0] !== 'roomtest') S.quiz = null;
     try {
       if (r[0] === 'admin') {
         html = MQ.admin ? MQ.admin.render(r.slice(1)) : notFound('page');
@@ -8430,7 +8432,7 @@ MQ.boot();
     h += '<button class="entry" data-friends="1">' +
       '<span class="en-t">Study with friends</span>' +
       '<span class="en-d">A room with a code, a shared clock and a chat. Up to five seats, nobody has to give a name.</span>' +
-      '<span class="en-c">Up to 5 people \u00b7 30 to 120 minutes \u00b7 a every question in the lesson · two tests if it is over 40</span></button>';
+      '<span class="en-c">Up to 5 people \u00b7 30 to 120 minutes \u00b7 every question in the lesson · two tests if it is over 40</span></button>';
     h += '<button class="entry" data-go="#/end/paed/questions">' +
       '<span class="en-t">Questions</span>' +
       '<span class="en-d">' + n + ' multiple-choice questions on the midterm curriculum, split across 3 sources: AI, previous years, and the department + El Ghamry.</span>' +
