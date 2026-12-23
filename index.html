@@ -11996,7 +11996,7 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
    running, and losing that would be worse than one more minute of the old build. */
 (function () {
   'use strict';
-  var BUILD = 'zms56-v24';
+  var BUILD = 'zms56-v25';
   var checking = false;
   var bar = null;
 
@@ -12097,7 +12097,11 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
   var KEY = 'sb_publishable_7A3mc3Mu-zMeaEIh9m2o-g_jgosynkH';
   var OWNER = 'zms.sync.owner.v1', META = 'zms.sync.meta.v1', VER = 'zms.sync.ver.v1';
   var SAY = 'zms.sync.say.v1', RELOADED = 'zms.sync.reloaded.v1';
-  var HDR = '~S1|', CHUNK = 15000, CAP = 200000, LOGWIRE = 800;
+  var HDR = '~S1|', ONE = '~S2|', DEVKEY = 'zms.sync.dev.v1';
+  /* zms_save carries only (code, qid, ok), so the snapshot has to live inside
+     the qid - and the qid is the row key. A stable key therefore needs fixed
+     slots: two rows per device, rewritten in place, never added to. */
+  var SLOTS = 2, SLICE = 140000, LOGWIRE = 800, DEBOUNCE = 180000;
 
   /* every key that is a student's own data, with how it merges */
   var PARTS = {
@@ -12128,6 +12132,15 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
   function code() { try { return String((window.__MQ_CODE && window.__MQ_CODE()) || '').toUpperCase(); } catch (e) { return ''; } }
   function store() { return code() + '~S'; }
   function isObj(v) { return v && typeof v === 'object' && !(v instanceof Array); }
+  /* one fixed token per device, so every save lands on the same row */
+  function dev() {
+    var d = ls(DEVKEY);
+    if (d && /^[A-Z0-9]{8}$/.test(d)) return d;
+    var A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', out = '';
+    for (var i = 0; i < 8; i++) out += A.charAt(Math.floor(Math.random() * A.length));
+    lsSet(DEVKEY, out);
+    return out;
+  }
 
   function rpc(fn, body) {
     return fetch(BASE + '/rpc/' + fn, {
@@ -12261,9 +12274,19 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
 
   function pullState() {
     return rpc('zms_load', { p_code: store() }).then(function (rows) {
-      var groups = {}, best = -1;
+      var groups = {}, best = -1, one = null, oneVer = -1, ones = {};
       (rows || []).forEach(function (r) {
         var q = String((r && r.qid) || '');
+        if (q.indexOf(ONE) === 0) {                 /* fixed slots, two per device */
+          var rest = q.slice(ONE.length), b1 = rest.indexOf('|'), b2 = rest.indexOf('|', b1 + 1);
+          if (b1 < 0 || b2 < 0) return;
+          var dk = rest.slice(0, b1), sl = +rest.slice(b1 + 1, b2);
+          if (!(sl >= 0 && sl < SLOTS)) return;
+          var slot = ones[dk] || (ones[dk] = {});
+          if (slot[sl] !== undefined) return;
+          slot[sl] = rest.slice(b2 + 1);
+          return;
+        }
         if (q.indexOf(HDR) !== 0) return;
         var rest = q.slice(HDR.length), a = rest.indexOf('|'), b = rest.indexOf('|', a + 1), c = rest.indexOf('|', b + 1);
         if (a < 0 || b < 0 || c < 0) return;
@@ -12275,14 +12298,27 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
         g.got[i] = body; g.n++;
         if (ver > best) best = ver;
       });
-      if (best < 0) return 0;
-      var g = groups[best], buf = '';
-      if (!g || g.n !== g.total) return 0;
-      for (var i = 0; i < g.total; i++) buf += (g.got[i] || '');
-      var doc = null;
-      try { doc = JSON.parse(buf); } catch (e) { return 0; }
+      var doc = null, ver = -1;
+      if (best >= 0) {
+        var g = groups[best], buf = '';
+        if (g && g.n === g.total) {
+          for (var i = 0; i < g.total; i++) buf += (g.got[i] || '');
+          try { doc = JSON.parse(buf); ver = best; } catch (e) { doc = null; }
+        }
+      }
+      /* the newest device snapshot assembled from its slots */
+      Object.keys(ones).forEach(function (dk) {
+        var slot = ones[dk], buf = '';
+        for (var i = 0; i < SLOTS; i++) buf += (slot[i] || '');
+        if (!buf) return;
+        var d1 = null;
+        try { d1 = JSON.parse(buf); } catch (e) { return; }
+        if (d1 && +d1.t > oneVer) { oneVer = +d1.t; one = d1; }
+      });
+      if (one && oneVer > ver) { doc = one; ver = oneVer; }
+      if (!doc) return 0;
       var n = applyRemote(doc);
-      lsSet(VER, String(Math.max(+ls(VER) || 0, best)));
+      lsSet(VER, String(Math.max(+ls(VER) || 0, ver)));
       return n;
     })['catch'](function () { return 0; });
   }
@@ -12293,7 +12329,7 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
     if (applying) return;
     pending = true;
     if (timer) clearTimeout(timer);
-    timer = setTimeout(flush, 1500);
+    timer = setTimeout(flush, DEBOUNCE);
   }
   function flush() {
     if (busy || !pending) return;
@@ -12306,28 +12342,36 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
     if (wire.p['medquiz.answers.v1'] && wire.p['medquiz.answers.v1'].d instanceof Array) {
       wire.p['medquiz.answers.v1'].d = wire.p['medquiz.answers.v1'].d.slice(-LOGWIRE);
     }
-    var text = JSON.stringify(wire);
-    if (text.length > CAP) {
+    var ver = Math.max(Date.now(), (+ls(VER) || 0) + 1);
+    wire.t = ver;
+    var text = JSON.stringify(wire), MAX = SLOTS * SLICE;
+    if (text.length > MAX) {
       delete wire.p['medquiz.answers.v1'];
       text = JSON.stringify(wire);
     }
-    if (text.length > CAP) {
+    if (text.length > MAX) {
       delete wire.p['medquiz.where.v1'];
       text = JSON.stringify(wire);
     }
-    if (text.length > CAP) return;
-    var ver = Math.max(Date.now(), (+ls(VER) || 0) + 1);
-    var total = Math.ceil(text.length / CHUNK) || 1;
-    busy = true;
-    var chain = Promise.resolve();
-    for (var i = 0; i < total; i++) {
-      (function (i) {
-        chain = chain.then(function () {
-          return rpc('zms_save', { p_code: store(), p_qid: HDR + ver + '|' + i + '|' + total + '|' + text.slice(i * CHUNK, (i + 1) * CHUNK), p_ok: true });
-        });
-      })(i);
+    if (text.length > MAX) {
+      delete wire.p['medquiz.streak.v1'];
+      text = JSON.stringify(wire);
     }
-    chain.then(function () { lsSet(VER, String(ver)); busy = false; })['catch'](function () { busy = false; pending = true; });
+    if (text.length > MAX) return;
+    /* one row per push; a second row only for a state too big for one */
+    var sig = JSON.stringify(wire.p);
+    if (ls('zms.sync.last.v1') === sig) return;   /* nothing changed since the last push */
+    busy = true;
+    var dk = dev(), chain = Promise.resolve(), n = text.length > SLICE ? SLOTS : 1;
+    for (var sl = 0; sl < n; sl++) {
+      (function (sl) {
+        chain = chain.then(function () {
+          return rpc('zms_save', { p_code: store(), p_qid: ONE + dk + '|' + sl + '|' + text.slice(sl * SLICE, (sl + 1) * SLICE), p_ok: true });
+        });
+      })(sl);
+    }
+    chain.then(function () { lsSet(VER, String(ver)); lsSet('zms.sync.last.v1', sig); busy = false; })
+      ['catch'](function () { busy = false; pending = true; });
   }
 
   /* ---------------- answers: the rows the server already has ---------------- */
@@ -12487,7 +12531,7 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
 
   window.ZMS_SYNC = {
     pull: pullState, push: function () { pending = true; flush(); }, snapshot: snapshot,
-    code: code, store: store, parts: PARTS,
+    code: code, store: store, parts: PARTS, v: 'v25',
     debug: function () { return { busy: busy, pending: pending, applying: applying, ran: ran }; }
   };
 })();
