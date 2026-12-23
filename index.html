@@ -10675,7 +10675,16 @@ html[data-theme="dark"] .mq-st-row.exact .bar span{background:#2f6fed}
     return h;
   }
 
+  var planWaits = 0;
   function renderPlan() {
+    /* the lesson list comes from the app's plan module, which can land a tick
+       after the first paint: wait for it instead of drawing an empty plan */
+    if (!lessons().length && planWaits < 40) {
+      planWaits++;
+      setTimeout(function () { try { MQ.render(); } catch (e) {} }, 150);
+      return '<h1>Study plan</h1><p class="hint" style="margin-top:-6px">Building the plan…</p>';
+    }
+    planWaits = 0;
     var st = state();
     var plan = buildPlan(st.days, st.exam);
     var h = '<h1>Study plan</h1>';
@@ -10778,9 +10787,15 @@ html[data-theme="dark"] .mq-st-row.exact .bar span{background:#2f6fed}
     MQ.endmodule.render = function (r) {
       r = r || [];
       var html;
-      /* #/end/paed/myplan is the entry the row points at: it opens on the checklist tab */
+      /* #/end/paed/myplan is the entry the row points at: it opens on the checklist tab.
+         Ask for the checklist through the outermost render, not through `orig`, because
+         the checklist module may have wrapped this one after us and only its wrapper
+         knows how to draw that page. */
       if (r[1] === 'paed' && r[2] === 'myplan') {
-        return tabs('checklist') + orig.call(this, ['end', 'paed', 'checklist']);
+        var inner;
+        try { inner = MQ.endmodule.render(['end', 'paed', 'checklist']); }
+        catch (e) { inner = orig.call(this, ['end', 'paed', 'checklist']); }
+        return inner;   /* the tab bar is put on by ensureTabs, once, after the paint */
       }
       if (r[1] === 'paed' && r[2] === 'plan') {
         html = renderPlan();
@@ -10792,8 +10807,6 @@ html[data-theme="dark"] .mq-st-row.exact .bar span{background:#2f6fed}
         html = String(html).replace(/<section class="mq-(ec|pl|st)-entry">[\s\S]*?<\/section>/g, '');
         html = String(html).replace(/(<div class="entry-row">|<h1>Paediatric<\/h1>)/, '$1');
         html = String(html).replace(/(<\/div>\s*)$/, entryCard() + '$1');
-      } else if (r[1] === 'paed' && (r[2] === 'checklist' || r[2] === 'stats' || r[2] === 'plan')) {
-        html = tabs(r[2]) + html;
       }
       return html;
     };
@@ -10860,7 +10873,40 @@ html[data-theme="dark"] .mq-st-row.exact .bar span{background:#2f6fed}
       if (keepScroll) window.scrollTo(0, y);
     }
 
+    /* ---- the tab bar must survive another module wrapping the End render ----
+       The checklist, the performance page and this module each wrap
+       MQ.endmodule.render, and whichever wraps last answers for its own route
+       without passing through us. So after every paint, if the route is one of
+       the four My plan routes and the bar is missing, put it back. */
+    function ensureTabs() {
+      var r = (location.hash || '').replace(/^#\/?/, '').split('/').filter(function (x) { return x !== ''; });
+      if (r[0] !== 'end' || r[1] !== 'paed' || !r[2]) return;
+      var tab = r[2];
+      if (tab !== 'checklist' && tab !== 'stats' && tab !== 'plan' && tab !== 'myplan') return;
+      var app = document.getElementById('app');
+      if (!app) return;
+      var have = app.querySelectorAll('.mp-tabs');
+      if (have.length > 1) {           /* one bar only, ever */
+        for (var i = 1; i < have.length; i++) if (have[i].parentNode) have[i].parentNode.removeChild(have[i]);
+        return;
+      }
+      if (have.length === 1) return;
+      var wrap = document.createElement('div');
+      wrap.innerHTML = tabs(tab === 'myplan' ? 'checklist' : tab);
+      var node = wrap.firstElementChild;
+      if (!node) return;
+      if (app.firstChild) app.insertBefore(node, app.firstChild);
+      else app.appendChild(node);
+    }
+    function watchApp() {
+      var app = document.getElementById('app');
+      if (!app || typeof MutationObserver === 'undefined' || app.__mpObs) return;
+      app.__mpObs = new MutationObserver(function () { try { ensureTabs(); } catch (e) {} });
+      app.__mpObs.observe(app, { childList: true });
+    }
+
     MQ.endmyplan = { plan: buildPlan, state: state, lessons: lessons, render: renderPlan, checklist: renderChecklist, dirA: renderA, dirB: renderB };
+    try { watchApp(); ensureTabs(); } catch (e) {}
     return true;
   }
 
@@ -10869,13 +10915,18 @@ html[data-theme="dark"] .mq-st-row.exact .bar span{background:#2f6fed}
     try {
       /* the app replaces window.MQ when it boots, so follow it every time */
       if (window.MQ && window.MQ !== MQ) MQ = window.MQ;
-      if (install()) return;
+      if (install()) {
+        /* the first paint can happen before this lands: on a warm cache the hub
+           is already on screen when the wrapper arrives, so paint again now */
+        try { MQ.render(); } catch (e) {}
+        return;
+      }
     } catch (e) {
       window.__MPERR = String((e && e.stack) || e);
       if (window.console) console.error('myplan install failed', e);
       return;
     }
-    if (++tries < 400) setTimeout(tick, 100);
+    if (++tries < 1200) setTimeout(tick, 40);
   })();
   }
 })();
