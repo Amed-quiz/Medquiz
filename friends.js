@@ -13,7 +13,28 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
   const rnd = (n) => Array.from({ length: n }, () => ALPHA[Math.floor(Math.random() * ALPHA.length)]).join("");
   const store = {
     get member() { let m = localStorage.getItem("zmsf_member"); if (!m) { m = rnd(16) + Date.now().toString(36); localStorage.setItem("zmsf_member", m); } return m; },
-    get student() { return localStorage.getItem("zms_code") || "ZMS-AAAAA"; },
+    /* The app keeps the student code under "zms.code"; "zms_code" is the older key and is
+       never written by the current build. Reading only the old key left every seat with the
+       same placeholder, so two people in one room collapsed into a single seat. */
+    get student() {
+      const looks = (v) => typeof v === "string" && /^ZMS-[A-Z0-9]{3,}/i.test(v.trim());
+      let c = localStorage.getItem("zms.code");
+      if (looks(c)) return c.trim();
+      c = localStorage.getItem("zms_code");
+      if (looks(c)) return c.trim();
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i) || "";
+          if (!/code/i.test(k)) continue;
+          const v = localStorage.getItem(k);
+          if (looks(v)) return v.trim();
+        }
+      } catch (e) {}
+      /* Nothing found: still let this person sit down, but give them a label of their own
+         rather than one string shared by everybody. */
+      const m = String(store.member || rnd(12)).toUpperCase().replace(/[^A-Z0-9]/g, "");
+      return "ZMS-" + (m.slice(-4) + "AAAA").slice(0, 4) + "-" + (m.slice(0, 3) + "AAA").slice(0, 3);
+    },
     set student(v) { localStorage.setItem("zms_code", v); },
     get show() { return localStorage.getItem("zmsf_show") || "code"; },
     set show(v) { localStorage.setItem("zmsf_show", v === "name" ? "name" : "code"); },
