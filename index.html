@@ -7121,35 +7121,12 @@ MQ.boot();
     })['catch'](function () {});
   }
 
-  /* the answers table wants a section key; a generated question carries none,
-     so it takes the part it was opened from */
-  var ANS_SECTIONS = { 'internal-medicine': 1, 'pediatrics-1': 1, 'pediatrics-2': 1, 'dr-ghamry': 1 };
-  function ansSection(q) {
-    var sid = q && q.section_id;
-    if (sid && ANS_SECTIONS[sid]) return sid;
-    var p = q && (q.part || q.parts);
-    if (p === 'im') return 'internal-medicine';
-    if (p === 'paed') return 'pediatrics-1';
-    try {
-      var T = (MQ.endmodule && MQ.endmodule.topics) || [];
-      for (var i = 0; i < T.length; i++) {
-        if (T[i].id === (q && q.topic)) {
-          var ps = T[i].parts || T[i].part || [];
-          if (ps && ps.indexOf && ps.indexOf('im') >= 0) return 'internal-medicine';
-        }
-      }
-    } catch (e) {}
-    return 'pediatrics-1';
-  }
-
   function record(q, optId) {
     if (!q || !q.id) return;
     var o = optOf(q, optId);
     store.ans[q.id] = o && o.is_correct ? 1 : 0;
     saveStore();
     try { if (window.__MQ_SAVE) window.__MQ_SAVE(q.id, !!(o && o.is_correct)); } catch (e) {}
-    /* same tick, never awaited, and it can never block the progress write or the screen */
-    try { if (window.__MQ_LOG) window.__MQ_LOG(q.id, ansSection(q), !!(o && o.is_correct)); } catch (e) {}
   }
 
   function byOrder(a, b) { return (a.order || 0) - (b.order || 0); }
