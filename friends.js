@@ -7,6 +7,7 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
   const FN = "https://qcyorlpdqaupfznlmqjg.supabase.co/functions/v1/friends";
   const ANON = "sb_publishable_7A3mc3Mu-zMeaEIh9m2o-g_jgosynkH";
   const $ = (s, r = document) => r.querySelector(s);
+  const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const el = (t, c, h) => { const n = document.createElement(t); if (c) n.className = c; if (h != null) n.innerHTML = h; return n; };
   const ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   const rnd = (n) => Array.from({ length: n }, () => ALPHA[Math.floor(Math.random() * ALPHA.length)]).join("");
@@ -45,6 +46,7 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
     if (state.view === "create") app.append(viewCreate());
     if (state.view === "session") app.append(viewSession());
     if (state.view === "pick") app.append(viewPick());
+    if (state.view === "waiting") app.append(waitingView());
 
   }
   const bar = () => el("div", "bar", '<div class="mark">Z</div><div class="brand">ZMS 56</div><div class="tb" data-zmsf-close="1">إغلاق</div>');
@@ -238,7 +240,10 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
     const w = el("div", "wrap");
     const top = el("div", "top");
     top.append(el("h1", null, "غرفة مذاكرة"));
-    top.append(el("div", "codechip", `<span>${r.code}</span>`));
+    const chip = el("button", "codechip", `<span>${esc(r.code)}</span>`);
+    chip.title = "دوس على الكود عشان يتنسخ";
+    chip.onclick = function () { copyCode(r.code); };
+    top.append(chip);
     const whoBtn = el("button", "tb", "شكلك");
     whoBtn.onclick = () => { state.who = !state.who; render(); };
     top.append(whoBtn);
@@ -284,7 +289,8 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
 
     const start = el("button", "big", r.round && Date.parse(r.round.ends_at) > Date.now() ? "ادخل الاختبار الجاري" : "ابدأ اختبار جماعي");
     start.onclick = () => {
-      if (r.round && Date.parse(r.round.ends_at) > Date.now()) {
+      if (r.round && r.round.waiting) { state.view = "waiting"; render(); return; }
+      if (r.round && r.round.ends_at && Date.parse(r.round.ends_at) > Date.now()) {
         startTest({ chapterId: r.round.section, lessonId: r.round.lesson, no: r.round.no, ids: r.round.ids, part: r.round.part, parts: r.round.parts });
         return;
       }
@@ -294,6 +300,80 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
     w.append(el("p", "hint", "كل أسئلة الدرس · 20 دقيقة لكل اختبار · لو أكتر من 40 بيتقسم اختبارين"));
     w.append(el("p", "note", "الغرفة بتقفل بعد ساعتين من فتحها. الكود هو الطريقة الوحيدة للدخول."));
     return w;
+  }
+
+  /* ---------- the code copies on a tap ---------- */
+  function toast(msg) {
+    const root = document.getElementById('zmsf-root');
+    if (!root) return;
+    let t = document.getElementById('zmsf-toast');
+    if (!t) { t = el('div'); t.id = 'zmsf-toast'; root.appendChild(t); }
+    t.textContent = msg;
+    t.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:28px;background:#0f244d;color:#fff;' +
+      'padding:9px 15px;border-radius:999px;font-size:.8rem;z-index:10001;box-shadow:0 6px 18px rgba(15,36,77,.28);opacity:1;transition:none';
+    clearTimeout(t._h);
+    t._h = setTimeout(function () { t.style.transition = 'opacity .35s'; t.style.opacity = '0'; }, 1600);
+  }
+  function fallbackCopy(text) {
+    try {
+      const a = document.createElement('textarea');
+      a.value = text; a.style.position = 'fixed'; a.style.opacity = '0';
+      document.body.appendChild(a); a.select();
+      document.execCommand('copy'); a.remove();
+      return true;
+    } catch (e) { return false; }
+  }
+  function copyCode(code) {
+    const text = String(code || store.room || '');
+    if (!text) return;
+    const ok = function () { toast('الكود اتنسخ · ' + text); };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(ok)['catch'](function () { if (fallbackCopy(text)) ok(); else toast('الكود: ' + text); });
+        return;
+      }
+    } catch (e) {}
+    if (fallbackCopy(text)) ok(); else toast('الكود: ' + text);
+  }
+
+  /* ---------- the room waits for the host to start the clock ---------- */
+  function waitingView() {
+    const r = state.room || {}, rnd = r.round || {};
+    const w = el("div", "wrap");
+    const top = el("div", "top");
+    top.append(el("h1", null, "مستنيين البداية"));
+    const chip = el("button", "codechip", `<span>${esc(r.code || store.room)}</span>`);
+    chip.title = "دوس على الكود عشان يتنسخ";
+    chip.onclick = function () { copyCode(r.code || store.room); };
+    top.append(chip);
+    w.append(top);
+    const card = el("div", "card");
+    card.append(el("p", "sub", (rnd.parts > 1 ? `اختبار ${rnd.part} من ${rnd.parts} · ` : "") +
+      "العداد مش بيبدأ غير لما صاحب الغرفة يدوس ابدأ، عشان اللي لسه بييجوا ميتحسبوش."));
+    card.append(el("div", "hint", "دوس على الكود فوق عشان تنسخه وتبعته لأصحابك."));
+    w.append(card);
+    const seats = el("div", "card");
+    (r.seats || []).forEach(function (s) {
+      seats.append(el("div", "res-row", `<b>${esc(s.name || s.code)}</b><span>${s.state === "away" ? "بعيد" : "جاهز"}</span>`));
+    });
+    w.append(seats);
+    if (rnd.host) {
+      const go = el("button", "big", "ابدأ الاختبار");
+      go.onclick = hostStart;
+      w.append(go);
+    } else {
+      w.append(el("p", "note", "استنى صاحب الغرفة يبدأ."));
+    }
+    return w;
+  }
+
+  async function hostStart() {
+    try {
+      state.room = await api("begin_round");
+      const r = state.room.round || {};
+      if (!r.waiting) startTest({ chapterId: r.section, lessonId: r.lesson, no: r.no, ids: r.ids, part: r.part, parts: r.parts });
+      else render();
+    } catch (e) { alert("مش قدرت أبدأ: " + e.message); }
   }
 
   /* ---------- picker ---------- */
@@ -342,8 +422,7 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
     if (!ids.length) { alert("الدرس ده مفيهوش أسئلة على الجهاز ده."); return; }
     try {
       state.room = await api("start_round", { section: sec.id, lesson: les.id, qids: ids });
-      const r = state.room.round || {};
-      startTest({ chapterId: sec.id, lessonId: les.id, no: r.no, ids: r.ids || splitIds(ids)[0], part: r.part || 1, parts: r.parts || 1 });
+      state.view = "waiting"; render();
     } catch (e) { alert("الاختبار مبدأش: " + e.message); }
   }
 
@@ -427,8 +506,8 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
     const t = state.test;
     try {
       state.room = await api("next_part");
-      const r = state.room.round || {};
-      if (t && r.part > t.part) startTest({ chapterId: r.section, lessonId: r.lesson, no: r.no, ids: r.ids, part: r.part, parts: r.parts });
+      state.test = null;
+      state.view = "waiting"; render();
     } catch (e) { console.warn(e); }
   }
 
@@ -442,7 +521,10 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
       state.room = r; state.timerAt = Date.now();
       if (r.messages && r.messages.length) { state.messages = state.messages.concat(r.messages).slice(-40); state.lastMsg = r.messages[r.messages.length - 1].id; }
       if (state.view === "session") render();
-      if (state.test && r.round && r.round.no === state.test.no && r.round.part > state.test.part) {
+      if (r.round && r.round.waiting) {
+        if (state.view !== "waiting" && state.view !== "session" && state.view !== "pick") { state.view = "waiting"; render(); }
+        if (state.view === "session") { state.view = "waiting"; render(); }
+      } else if (r.round && (!state.test || r.round.part > state.test.part)) {
         startTest({ chapterId: r.round.section, lessonId: r.round.lesson, no: r.round.no, ids: r.round.ids, part: r.round.part, parts: r.round.parts });
       }
       const c = $("#clock"); if (c) c.textContent = clockText();
