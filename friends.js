@@ -229,6 +229,12 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
       return `<div class="seat ${cls}" style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px"><div class="av">${av}</div><div class="nm" dir="auto">${lab}</div><div class="stt">${word}</div></div>`;
     }).join("");
   }
+  function tickClock() {
+    const c = document.getElementById("clock");
+    if (c) c.textContent = clockText();
+    pillTick();
+  }
+
   function clockText() {
     const r = state.room; if (!r || typeof r.timer !== "number") return "00:00";
     const left = r.paused ? r.timer : Math.max(0, r.timer - (Date.now() - (state.timerAt || Date.now())));
@@ -269,8 +275,16 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
     const paused = !!r.paused;
     const p = el("div", paused ? "mini on" : "mini", paused ? "استكمال" : "إيقاف مؤقت");
     const b = el("div", "mini", "استراحة 10 د");
-    p.onclick = async () => { state.room = await api(paused ? "resume" : "pause"); state.timerAt = Date.now(); render(); };
-    b.onclick = async () => { state.room = await api("break"); state.timerAt = Date.now(); render(); };
+    p.onclick = async () => {
+      p.textContent = paused ? "استكمال…" : "بيوقف…";
+      try { state.room = await api(paused ? "resume" : "pause"); } catch (e) { alert("مش قدرت: " + e.message); }
+      state.timerAt = Date.now(); state.sig = ""; render();
+    };
+    b.onclick = async () => {
+      b.textContent = "بياخد استراحة…";
+      try { state.room = await api("break"); } catch (e) { alert("مش قدرت: " + e.message); }
+      state.timerAt = Date.now(); state.sig = ""; render();
+    };
     row.append(p, b); card.append(row);
     w.append(card);
 
@@ -300,6 +314,34 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
     w.append(el("p", "hint", "كل أسئلة الدرس · 20 دقيقة لكل اختبار · لو أكتر من 40 بيتقسم اختبارين"));
     w.append(el("p", "note", "الغرفة بتقفل بعد ساعتين من فتحها. الكود هو الطريقة الوحيدة للدخول."));
     return w;
+  }
+
+  /* ---------- the clock follows him out of the room ---------- */
+  function sheetOpen() {
+    const root = document.getElementById("zmsf-root");
+    return !!(root && getComputedStyle(root).display !== "none");
+  }
+  function pillTick() {
+    const r = state.room && state.room.round;
+    let pill = document.getElementById("zmsf-pill");
+    if (!r || !r.ends_at || sheetOpen()) { if (pill) pill.remove(); return; }
+    const left = Math.max(0, Math.round((Date.parse(r.ends_at) - Date.now()) / 1000));
+    if (left <= 0) { if (pill) pill.remove(); return; }
+    if (!pill) {
+      pill = document.createElement("button");
+      pill.id = "zmsf-pill";
+      pill.type = "button";
+      pill.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:9998;display:flex;align-items:center;gap:9px;" +
+        "background:#0f244d;color:#fff;border:0;border-radius:999px;padding:9px 15px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;" +
+        "font-size:.8rem;box-shadow:0 8px 22px rgba(15,36,77,.28);cursor:pointer";
+      pill.onclick = function () { open(); };
+      document.body.appendChild(pill);
+    }
+    const mm = String(Math.floor(left / 60)).padStart(2, "0");
+    const ss = String(left % 60).padStart(2, "0");
+    pill.innerHTML = '<span style="font-family:ui-monospace,Menlo,monospace;letter-spacing:.14em">' + esc(store.room) + '</span>' +
+      '<span style="opacity:.5">·</span>' +
+      '<span style="font-family:ui-monospace,Menlo,monospace;font-weight:700">' + mm + ':' + ss + '</span>';
   }
 
   /* ---------- the code copies on a tap ---------- */
@@ -376,54 +418,45 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
     } catch (e) { alert("مش قدرت أبدأ: " + e.message); }
   }
 
-  /* ---------- picker ---------- */
-  function scopeList() {
-    try {
-      if (window.MQ && MQ.roomtest && MQ.roomtest.scope) {
-        const s = MQ.roomtest.scope();
-        if (s && s.length) return s;
-      }
-    } catch (e) {}
-    return DEMO_SECTIONS;
+  /* ---------- picker: five sources, one tap ---------- */
+  const SOURCES = [
+    { id: "internal-medicine", label: "Internal medicine" },
+    { id: "pediatrics-1", label: "Paediatric 1" },
+    { id: "pediatrics-2", label: "Paediatric 2" },
+    { id: "dr-ghamry", label: "Dr Ghamry" },
+    { id: "end", label: "End module" },
+  ];
+
+  function sourceCount(id) {
+    try { return (window.MQ && MQ.roomtest && MQ.roomtest.sourceCount) ? MQ.roomtest.sourceCount(id) : 0; } catch (e) { return 0; }
   }
 
   function viewPick() {
     const w = el("div", "wrap");
     w.append(el("h1", null, "اختبار جماعي"));
-    w.append(el("p", "sub", "اختار الشابتر، وبعدها الدرس. الغرفة بتاخد كل أسئلة الدرس، ولو أكتر من 40 بتتقسم اختبارين ورا بعض."));
+    w.append(el("p", "sub", "اختار المصدر، والغرفة تاخد كل أسئلته. لو أكتر من 40 بيتقسم اختبارين ورا بعض."));
     const card = el("div", "card");
-    scopeList().forEach((sec) => {
-      const head = el("div", "pick-sec", `${sec.title} · ${sec.count}`);
-      head.style.cursor = "pointer";
-      head.title = "كل الشابتر";
-      head.onclick = () => beginRound(sec, { id: "*", title: "كل الشابتر" });
-      card.append(head);
-      (sec.lessons || []).forEach((les) => {
-        const row = el("div", "pick-les", `<span>${les.title}</span><b>${les.count}</b>`);
-        row.onclick = () => beginRound(sec, les);
-        card.append(row);
-      });
+    SOURCES.forEach((src) => {
+      const row = el("div", "pick-les", `<span>${src.label}</span><b>${sourceCount(src.id)}</b>`);
+      row.onclick = () => beginRound(src, row);
+      card.append(row);
     });
     w.append(card);
     const back = el("button", "mini", "رجوع"); back.onclick = () => { state.view = "session"; render(); }; w.append(back);
     return w;
   }
 
-  /* more than 40 questions in the lesson: two tests, split evenly in the bank's own order */
-  function splitIds(ids) {
-    if (ids.length <= 40) return [ids];
-    const half = Math.ceil(ids.length / 2);
-    return [ids.slice(0, half), ids.slice(half)];
-  }
-
-  async function beginRound(sec, les) {
+  async function beginRound(src, row) {
+    if (row) { row.style.opacity = "0.55"; row.innerHTML = `<span>${src.label}</span><b>بيفتح…</b>`; }
     let ids = [];
-    try { ids = (window.MQ && MQ.roomtest) ? MQ.roomtest.ids(sec.id, les.id) : []; } catch (e) { ids = []; }
-    if (!ids.length) { alert("الدرس ده مفيهوش أسئلة على الجهاز ده."); return; }
     try {
-      state.room = await api("start_round", { section: sec.id, lesson: les.id, qids: ids });
+      ids = (window.MQ && MQ.roomtest && MQ.roomtest.sourceIds) ? await MQ.roomtest.sourceIds(src.id) : [];
+    } catch (e) { ids = []; }
+    if (!ids.length) { alert("المصدر ده مفيهوش أسئلة على الجهاز ده."); render(); return; }
+    try {
+      state.room = await api("start_round", { section: src.id, lesson: "*", qids: ids });
       state.view = "waiting"; render();
-    } catch (e) { alert("الاختبار مبدأش: " + e.message); }
+    } catch (e) { alert("الاختبار مبدأش: " + e.message); render(); }
   }
 
   /* the room stops drawing its own question: the page's own test takes over */
@@ -514,22 +547,38 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
   /* ---------- polling ---------- */
   function startPolling() { stopPolling(); poll(); state.tick = setInterval(poll, 5000); }
   function stopPolling() { if (state.tick) clearInterval(state.tick); state.tick = null; }
+  /* one signature of everything the room screen draws: a poll that changed nothing
+     must not rebuild the sheet - that rebuild is what made the room feel sticky */
+  function roomSig(r) {
+    if (!r) return "";
+    const seats = (r.seats || []).map((x) => x.code + ":" + x.state + ":" + (x.correct || 0) + ":" + (x.answered || 0)).join(",");
+    const rd = r.round || {};
+    return [r.code, r.paused, r.minutes, rd.no, rd.part, rd.waiting, rd.ends_at, (r.messages || []).length, seats].join("|");
+  }
+
   async function poll() {
     if (!store.room) return;
     try {
       const r = await api("state", { since: state.lastMsg });
       state.room = r; state.timerAt = Date.now();
       if (r.messages && r.messages.length) { state.messages = state.messages.concat(r.messages).slice(-40); state.lastMsg = r.messages[r.messages.length - 1].id; }
-      if (state.view === "session") render();
       if (r.round && r.round.waiting) {
-        if (state.view !== "waiting" && state.view !== "session" && state.view !== "pick") { state.view = "waiting"; render(); }
-        if (state.view === "session") { state.view = "waiting"; render(); }
+        if (state.view === "session" || (state.view !== "waiting" && state.view !== "pick" && !state.test)) { state.view = "waiting"; state.sig = ""; render(); }
       } else if (r.round && (!state.test || r.round.part > state.test.part)) {
         startTest({ chapterId: r.round.section, lessonId: r.round.lesson, no: r.round.no, ids: r.round.ids, part: r.round.part, parts: r.round.parts });
       }
+      /* only redraw the room when something on it actually changed */
+      const sig = roomSig(r);
+      if (sig !== state.sig) { state.sig = sig; if (state.view === "session") render(); }
       const c = $("#clock"); if (c) c.textContent = clockText();
     } catch (e) {
-      if (e.code === "room_closed" || e.code === "room_not_found" || e.code === "not_in_room") { stopPolling(); store.room = ""; state.view = "home"; alert("الغرفة اتقفلت"); render(); }
+      if (e.code === "room_closed" || e.code === "room_not_found" || e.code === "not_in_room") {
+        stopPolling();
+        if (state.watch) { clearInterval(state.watch); state.watch = null; }
+        store.room = ""; state.room = null; state.test = null; state.view = "home";
+        const pill = document.getElementById("zmsf-pill"); if (pill) pill.remove();
+        if (sheetOpen()) { alert("الغرفة اتقفلت"); render(); }
+      }
     }
   }
 
@@ -554,6 +603,7 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
 
   /* ---------- overlay mount ---------- */
   function mount() {
+    if (!state.clock) state.clock = setInterval(tickClock, 1000);
     if (document.getElementById("zmsf-root")) return;
     var st = document.createElement("style");
     st.id = "zmsf-css";
@@ -568,6 +618,7 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
     });
   }
   function open() {
+    if (state.watch) { clearInterval(state.watch); state.watch = null; }
     mount();
     var root = document.getElementById("zmsf-root");
     root.style.display = "flex";
@@ -580,6 +631,12 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
     var root = document.getElementById("zmsf-root");
     if (root) root.style.display = "none";
     document.documentElement.style.overflow = "";
+    /* a running round keeps a slow watch alive so the clock can follow him out of the room */
+    var rd = state.room && state.room.round;
+    if (rd && rd.ends_at && Date.parse(rd.ends_at) > Date.now()) {
+      state.watch = setInterval(function () { if (!document.hidden) poll(); }, 20000);
+      pillTick();
+    }
   }
 
   window.ZMS_FRIENDS_APP = { render, state, api, store, startPolling, stopPolling, open, close };

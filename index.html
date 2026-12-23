@@ -1295,12 +1295,47 @@ window.MQ_POSTER = window.MQ_POSTER || {
     return h;
   }
 
+  /* the five sources a room can test on, with the count the page already knows */
+  function roomSourceCount(id) {
+    if (id === 'end') {
+      var map = (MQ.endmodule && MQ.endmodule.map) || {}, seen = {}, n = 0;
+      Object.keys(map).forEach(function (k) {
+        String(map[k] || '').split(',').forEach(function (x) { x = x.trim(); if (x && !seen[x]) { seen[x] = 1; n++; } });
+      });
+      return n;
+    }
+    var c = (S.bank.counts && S.bank.counts.sections && S.bank.counts.sections[id]) || null;
+    return c ? (c.mcq || 0) : roomQuestionIds(id, ALL_LESSONS).length;
+  }
+
+  /* every mcq id of one source, in the bank's own order, loading the section if needed */
+  function roomSourceIds(id) {
+    if (id === 'end') {
+      var map = (MQ.endmodule && MQ.endmodule.map) || {}, seen = {}, out = [];
+      Object.keys(map).forEach(function (k) {
+        String(map[k] || '').split(',').forEach(function (x) {
+          x = x.trim();
+          if (x && !seen[x]) { seen[x] = 1; out.push(x); }
+        });
+      });
+      return Promise.resolve(out);
+    }
+    var ready = (typeof loadSection === 'function') ? loadSection(id) : Promise.resolve();
+    return ready.then(function () {
+      return S.bank.questions.filter(function (q) {
+        return q.type === 'mcq' && q.section_id === id;
+      }).map(function (q) { return q.id; });
+    });
+  }
+
   MQ.roomtest = {
     scope: roomScope,
     ids: roomQuestionIds,
     start: roomStart,
     render: renderRoomTest,
-    splitAt: ROOM_SPLIT
+    splitAt: ROOM_SPLIT,
+    sourceCount: roomSourceCount,
+    sourceIds: roomSourceIds
   };
 
 
