@@ -959,6 +959,29 @@ html[data-theme="dark"] .note-list li.red{background:var(--bad-bg)}
   .mm-fallback-in { box-shadow:none; border:0; background:transparent; padding:34px 10px; }
   .mm-fallback-in .mm-fallback-files { margin-top:6px; }
   html[data-theme="dark"] .mq-mm-back:active { background:#2a2a24; }
+
+  /* ---- mind maps: the poster list (name first, no thumbnails) ---- */
+  .mm-sub { margin:6px 0 0; font-size:12px; color:var(--mm-mut); line-height:1.45; }
+  .mm-rows { display:flex; flex-direction:column; gap:8px; }
+  .mm-row { display:flex; align-items:center; gap:12px; padding:12px; border:1px solid #E0DACA;
+    border-radius:14px; background:#fff; color:inherit; text-decoration:none;
+    box-shadow:0 1px 2px rgba(29,35,64,.05); }
+  .mm-row:active { transform:scale(.99); }
+  .mm-row .mm-n { flex:0 0 auto; width:28px; height:28px; border-radius:9px; background:#2B2F4A;
+    color:#fff; font-size:12.5px; font-weight:700; display:flex; align-items:center; justify-content:center; }
+  .mm-row .mm-mid { min-width:0; display:flex; flex-direction:column; gap:3px; }
+  .mm-row .mm-t { font-size:14px; font-weight:700; line-height:1.25; color:var(--mm-ink); }
+  .mm-row .mm-s { font-size:11.5px; color:var(--mm-mut); }
+  .mm-row .mm-go { margin-left:auto; font-size:20px; color:#A9AEC6; line-height:1; }
+  .mm-nav { margin-left:auto; display:flex; gap:6px; }
+
+  /* ---- mind maps: the same section in dark mode ---- */
+  html[data-theme="dark"] .mq-mm { --mm-bg:#0f1626; --mm-ink:#e8eef8; --mm-mut:#a3b3cc; --mm-line:#26324a; }
+  html[data-theme="dark"] .mm-row { background:var(--card); border-color:var(--line); box-shadow:none; }
+  html[data-theme="dark"] .mm-row .mm-n { background:#26344c; }
+  html[data-theme="dark"] .mm-row .mm-go { color:#5d6b86; }
+  html[data-theme="dark"] .mq-mm-tab { background:var(--card); border-color:var(--line); }
+  html[data-theme="dark"] .mq-mm-card { background:var(--card); border-color:var(--line); }
 </style>
 
 <script>window.__MQ_MM_LOADER_OK = !!(window.MQ_MINDMAPS && typeof window.MQ_MINDMAPS.load === "function");</script>
@@ -1951,6 +1974,8 @@ window.MQ_POSTER = window.MQ_POSTER || {
         } else {
           html = MQ.endmodule.render(r);
         }
+      } else if (r[0] === 'mindmaps' && MQ.mindmaps) {
+        html = MQ.mindmaps.render(r);
       } else if ((r[0] === 'session' || r[0] === 'study' || r[0] === 'progress' || r[0] === 'most') && MQ.extra) {
         html = MQ.extra.render(r);
       } else {
@@ -1972,6 +1997,7 @@ window.MQ_POSTER = window.MQ_POSTER || {
     if (MQ.module && MQ.module.afterRender) { try { MQ.module.afterRender(); } catch (e) { if (window.console) console.error(e); } }
     if (MQ.extra && MQ.extra.afterRender) { try { MQ.extra.afterRender(app); } catch (e) { if (window.console) console.error(e); } }
     if (MQ.endmodule && MQ.endmodule.afterRender) { try { MQ.endmodule.afterRender(app); } catch (e) { if (window.console) console.error(e); } }
+    if (MQ.mindmaps && MQ.mindmaps.afterRender) { try { MQ.mindmaps.afterRender(app); } catch (e) { if (window.console) console.error(e); } }
     if (MQ.hardbox && MQ.hardbox.afterRender) { try { MQ.hardbox.afterRender(); } catch (e) { if (window.console) console.error(e); } }
     if (MQ.admin && MQ.admin.afterRender && r[0] === 'admin') MQ.admin.afterRender();
   }
@@ -8304,8 +8330,8 @@ MQ.boot();
       '<span class="en-c">Important notes · Question and answer · ' + rLessonCount() + ' lessons</span></button>';
     h += '<button class="entry" data-eact="poster">' +
       '<span class="en-t">' + esc(window.MQ_POSTER.label || 'Posters') + '</span>' +
-      '<span class="en-d">His own posters: open one and read it at your own pace.</span>' +
-      '<span class="en-c">' + (window.MQ_POSTER.open ? 'Posters · open' : 'Not attached yet') + '</span></button>';
+      '<span class="en-d">His own posters, one page per topic. Open one and read it at your own pace.</span>' +
+      '<span class="en-c">' + (window.MQ_POSTER.open ? '25 posters · open' : 'Not attached yet') + '</span></button>';
     h += '<button class="entry" data-go="#/end/paed/questions">' +
       '<span class="en-t">Questions</span>' +
       '<span class="en-d">' + n + ' multiple-choice questions on the midterm curriculum, split across 3 sources: AI, previous years, and the department + El Ghamry.</span>' +
@@ -8862,6 +8888,341 @@ MQ.boot();
    part files sit next to index.html; if any of them is missing the
    section says so in one Arabic line and nothing else changes.
    ============================================================ */
+
+/* ---------------------------------------------------------------
+   Mind maps — the owner's own posters, one page per topic.
+   The section is a route (#/mindmaps), so the app header, the back
+   control and the browser back button keep working. The 25 JPEGs sit
+   in posters/ at their native 720x1280 and are fetched one at a time,
+   only when a poster is opened; posters.js (the manifest) is the only
+   extra request the list makes.
+   --------------------------------------------------------------- */
+(function () {
+  'use strict';
+  var MQ = window.MQ;
+  if (!MQ || !MQ.state) return;
+
+  var MAN = null;          // the manifest once posters.js has loaded
+  var ASKED = false;       // posters.js is on its way
+  var FAILED = false;      // posters.js never arrived
+  var CUR = null;          // poster open in the viewer
+  var VIEW = null;         // the overlay element
+
+  function manifest() {
+    if (window.MQ_POSTERS) { MAN = window.MQ_POSTERS; return MAN; }
+    if (ASKED || FAILED) return null;
+    ASKED = true;
+    var s = document.createElement('script');
+    s.src = 'posters.js';
+    s.async = true;
+    s.onload = function () {
+      ASKED = false;
+      if (window.MQ_POSTERS) { MAN = window.MQ_POSTERS; } else { FAILED = true; }
+      try { MQ.render(); } catch (e) {}
+    };
+    s.onerror = function () { ASKED = false; FAILED = true; try { MQ.render(); } catch (e) {} };
+    document.head.appendChild(s);
+    return null;
+  }
+
+  function all() { return (MAN && MAN.posters) || []; }
+  function one(id) {
+    var a = all(), i;
+    for (i = 0; i < a.length; i++) if (a[i].id === id) return a[i];
+    return null;
+  }
+  function src(p) { return ((MAN && MAN.base) || 'posters/') + p.file; }
+  function kb(b) { return b >= 1048576 ? (b / 1048576).toFixed(2) + ' MB' : Math.round(b / 1024) + ' KB'; }
+  /* the size, in Arabic, so the line carries no Latin unit and nothing to wrap wrong */
+  function kbAr(b) { return b >= 1048576 ? (b / 1048576).toFixed(2) + ' ميجا' : Math.round(b / 1024) + ' كيلو'; }
+
+  /* ---------------- the list ---------------- */
+  function render(route) {
+    if (FAILED) {
+      return '<div class="mm-fallback"><p class="mm-fallback-line" dir="rtl">الخرايط مش متاحة دلوقتي.</p>' +
+        '<p class="mm-fallback-files">posters.js</p></div>';
+    }
+    if (!manifest()) {
+      return '<div class="mq-mm"><div class="mq-mm-scroll"><p class="mq-mm-wait" dir="rtl">بيفتح الخرايط…</p></div></div>';
+    }
+    var a = all(), i, h = '';
+    h += '<div class="mq-mm">';
+    h += '<div class="mq-mm-top"><div class="mq-mm-toprow">' +
+      '<button class="mq-mm-back" type="button" data-go="#/end/paed" aria-label="Back">' +
+      '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7"/></svg>' +
+      '</button><div class="mq-mm-h1">Mind maps</div></div>' +
+      '<p class="mm-sub" dir="rtl">خرايط البوسترات: صفحة لكل موضوع، بحجمها الأصلي.<br>' + a.length + ' بوستر بحجم ' + kbAr(MAN.bytes || 0) + '</p>' +
+      '</div>';
+    h += '<div class="mq-mm-scroll">';
+    h += '<div class="mm-rows">';
+    for (i = 0; i < a.length; i++) {
+      var p = a[i];
+      h += '<a class="mm-row" href="#/mindmaps/' + MQ.esc(p.id) + '" data-go="#/mindmaps/' + MQ.esc(p.id) + '">' +
+        '<span class="mm-n">' + p.n + '</span>' +
+        '<span class="mm-mid"><span class="mm-t">' + MQ.esc(p.title) + '</span>' +
+        '<span class="mm-s">' + MQ.esc(p.section) + (p.book ? ' · ' + MQ.esc(p.book) : '') +
+        (p.lessons && p.lessons.length ? ' · ' + p.lessons.length + (p.lessons.length === 1 ? ' lesson' : ' lessons') : '') +
+        '</span></span>' +
+        '<span class="mm-go" aria-hidden="true">›</span></a>';
+    }
+    h += '</div></div></div>';
+    return h;
+  }
+
+  /* ---------------- the viewer ---------------- */
+  var z = { s: 1, x: 0, y: 0, fit: 1, nw: 720, nh: 1280 };
+
+  function build() {
+    var d = document.createElement('div');
+    d.className = 'mq-mm-view';
+    d.setAttribute('hidden', '');
+    d.innerHTML =
+      '<div class="mq-mm-bar">' +
+      '<button class="mq-mm-x" type="button" id="mqMmX" aria-label="Close">' +
+      '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg></button>' +
+      '<div class="mq-mm-info"><div class="mq-mm-t" id="mqMmT"></div><div class="mq-mm-b" id="mqMmB"></div></div>' +
+      '<div class="mm-nav"><button class="mq-mm-x" type="button" id="mqMmPrev" aria-label="Previous">' +
+      '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7"/></svg></button>' +
+      '<button class="mq-mm-x" type="button" id="mqMmNext" aria-label="Next">' +
+      '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg></button></div>' +
+      '</div>' +
+      '<div class="mq-mm-stage" id="mqMmStage"><img class="mq-mm-img" id="mqMmImg" alt="">' +
+      '<div class="mq-mm-spin" id="mqMmSpin"></div></div>' +
+      '<div class="mq-mm-hint" id="mqMmHint" dir="rtl">اقرص للتكبير · اسحب للتحريك · اسحب يمين أو شمال للبوستر اللي بعده</div>';
+    document.body.appendChild(d);
+    wire(d);
+    return d;
+  }
+
+  function stageBox() {
+    var st = VIEW.querySelector('.mq-mm-stage');
+    return { w: st.clientWidth, h: st.clientHeight };
+  }
+
+  function fit() {
+    var b = stageBox();
+    z.fit = Math.min(b.w / z.nw, b.h / z.nh);
+    z.s = z.fit;
+    z.x = (b.w - z.nw * z.s) / 2;
+    z.y = (b.h - z.nh * z.s) / 2;
+    paint(false);
+  }
+
+  function clamp() {
+    var b = stageBox(), w = z.nw * z.s, h = z.nh * z.s;
+    if (w <= b.w) z.x = (b.w - w) / 2; else z.x = Math.min(0, Math.max(b.w - w, z.x));
+    if (h <= b.h) z.y = (b.h - h) / 2; else z.y = Math.min(0, Math.max(b.h - h, z.y));
+  }
+
+  function paint(anim) {
+    var img = VIEW.querySelector('#mqMmImg');
+    if (anim) { img.classList.add('anim'); setTimeout(function () { img.classList.remove('anim'); }, 240); }
+    img.style.transform = 'translate(' + z.x + 'px,' + z.y + 'px) scale(' + z.s + ')';
+  }
+
+  function zoomAt(cx, cy, factor) {
+    var ns = Math.min(6, Math.max(z.fit * 0.98, z.s * factor));
+    var k = ns / z.s;
+    z.x = cx - (cx - z.x) * k;
+    z.y = cy - (cy - z.y) * k;
+    z.s = ns;
+    clamp();
+    paint(true);
+  }
+
+  function open(p) {
+    if (!p) return;
+    CUR = p;
+    var img = VIEW.querySelector('#mqMmImg');
+    var spin = VIEW.querySelector('#mqMmSpin');
+    VIEW.querySelector('#mqMmT').textContent = p.title;
+    VIEW.querySelector('#mqMmB').textContent = p.section + (p.book ? ' · ' + p.book : '') + ' · ' + p.n + '/' + all().length;
+    VIEW.removeAttribute('hidden');
+    document.body.style.overflow = 'hidden';
+    if (img.getAttribute('src') !== src(p)) {
+      spin.style.display = 'block';
+      img.style.visibility = 'hidden';
+      img.onload = function () {
+        spin.style.display = 'none';
+        img.style.visibility = '';
+        z.nw = img.naturalWidth || 720;
+        z.nh = img.naturalHeight || 1280;
+        fit();
+      };
+      img.onerror = function () { spin.style.display = 'none'; img.style.visibility = ''; };
+      img.setAttribute('src', src(p));
+    } else {
+      fit();
+    }
+    var hint = VIEW.querySelector('#mqMmHint');
+    hint.classList.remove('gone');
+    clearTimeout(open._t);
+    open._t = setTimeout(function () { hint.classList.add('gone'); }, 3600);
+  }
+
+  function close() {
+    if (VIEW) VIEW.setAttribute('hidden', '');
+    document.body.style.overflow = '';
+    CUR = null;
+    var h = location.hash || '';
+    if (/^#\/mindmaps\/./.test(h)) location.hash = '#/mindmaps';
+  }
+
+  function step(d) {
+    var a = all(), i, idx = -1;
+    for (i = 0; i < a.length; i++) if (CUR && a[i].id === CUR.id) idx = i;
+    if (idx < 0) return;
+    var n = a[(idx + d + a.length) % a.length];
+    open(n);
+  }
+
+  function wire(d) {
+    d.querySelector('#mqMmX').addEventListener('click', close);
+    d.querySelector('#mqMmPrev').addEventListener('click', function () { step(-1); });
+    d.querySelector('#mqMmNext').addEventListener('click', function () { step(1); });
+
+    var stage = d.querySelector('.mq-mm-stage');
+    var img = d.querySelector('#mqMmImg');
+    var pts = {}, last = null, start = null, pinch = null, lastTap = 0;
+
+    function ids() { return Object.keys(pts); }
+    function centroid() {
+      var k = ids(), sx = 0, sy = 0;
+      k.forEach(function (id) { sx += pts[id].x; sy += pts[id].y; });
+      return { x: sx / k.length, y: sy / k.length };
+    }
+
+    stage.addEventListener('pointerdown', function (e) {
+      stage.setPointerCapture(e.pointerId);
+      pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+      var k = ids();
+      if (k.length === 1) { start = { x: e.clientX, y: e.clientY, t: Date.now() }; }
+      if (k.length === 2) {
+        var a = pts[k[0]], b = pts[k[1]];
+        pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: z.s };
+        start = null;
+      }
+      last = centroid();
+    });
+
+    stage.addEventListener('pointermove', function (e) {
+      if (!pts[e.pointerId]) return;
+      pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+      var k = ids(), c = centroid();
+      if (k.length === 2 && pinch) {
+        var a = pts[k[0]], b = pts[k[1]];
+        var dd = Math.hypot(a.x - b.x, a.y - b.y);
+        var r = stage.getBoundingClientRect();
+        zoomAt(c.x - r.left, c.y - r.top, (pinch.s * (dd / pinch.d)) / z.s);
+        return;
+      }
+      if (k.length === 1 && last) {
+        if (z.s > z.fit * 1.02) {
+          z.x += c.x - last.x;
+          z.y += c.y - last.y;
+          clamp();
+          paint(false);
+        }
+        last = c;
+      }
+    });
+
+    function up(e) {
+      if (!pts[e.pointerId]) return;
+      var k = ids();
+      if (start && k.length === 1) {
+        var dx = e.clientX - start.x, dy = e.clientY - start.y, dt = Date.now() - start.t;
+        var now = Date.now();
+        if (Math.abs(dx) < 12 && Math.abs(dy) < 12 && dt < 300) {
+          if (now - lastTap < 320) {
+            if (z.s > z.fit * 1.6) fit();
+            else {
+              var r = stage.getBoundingClientRect();
+              zoomAt(e.clientX - r.left, e.clientY - r.top, 2.4);
+            }
+            lastTap = 0;
+          } else { lastTap = now; }
+        } else if (z.s <= z.fit * 1.02 && Math.abs(dx) > 64 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+          step(dx < 0 ? 1 : -1);
+        }
+      }
+      delete pts[e.pointerId];
+      if (ids().length < 2) pinch = null;
+      if (!ids().length) { start = null; last = null; }
+    }
+    stage.addEventListener('pointerup', up);
+    stage.addEventListener('pointercancel', up);
+
+    stage.addEventListener('wheel', function (e) {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      var r = stage.getBoundingClientRect();
+      zoomAt(e.clientX - r.left, e.clientY - r.top, e.deltaY < 0 ? 1.08 : 0.93);
+    }, { passive: false });
+
+    document.addEventListener('keydown', function (e) {
+      if (!CUR) return;
+      if (e.key === 'Escape') close();
+      else if (e.key === 'ArrowRight') step(1);
+      else if (e.key === 'ArrowLeft') step(-1);
+    });
+
+    window.addEventListener('resize', function () { if (CUR) fit(); });
+  }
+
+  function afterRender(app) {
+    if (FAILED || !MAN) return;
+    var r = (MQ.state && MQ.state.route) || [];
+    if (r[0] !== 'mindmaps') { if (VIEW && !VIEW.hasAttribute('hidden')) { VIEW.setAttribute('hidden', ''); document.body.style.overflow = ''; CUR = null; } return; }
+    if (r[1]) {
+      var p = one(r[1]);
+      if (!p) return;
+      if (!VIEW) VIEW = build();
+      if (!CUR || CUR.id !== p.id) open(p);
+    }
+  }
+
+  MQ.mindmaps = {
+    render: render,
+    afterRender: afterRender,
+    open: function (id) { location.hash = id ? '#/mindmaps/' + id : '#/mindmaps'; },
+    count: function () { return all().length; }
+  };
+
+  /* which bank subtopic opens which poster. Only pairs where the poster is
+     that topic are listed; anything not listed gets no button at all. */
+  var SUB = {
+    'p1-feeding-breast': 'p18',
+    'p1-feeding-requirements': 'p19',
+    'p1-nutrition-kwashiorkor': 'p20',
+    'p1-nutrition-marasmus': 'p20',
+    'p1-nutrition-rickets': 'p20',
+    'p1-nutrition-general': 'p20',
+    'p1-neonatology-general': 'p25',
+    'p2-heme-bleeding': 'p04',
+    'p2-heme-malignancy': 'p02',
+    'p2-resp-wheezy': 'p01',
+    'p2-renal-agn': 'p06',
+    'p2-endo-hypothyroid': 'p07',
+    'p2-endo-t1dm': 'p08',
+    'p2-neuro-convulsions': 'p10',
+    'p2-neuro-floppy': 'p09'
+  };
+  /* chapters that hold at least one poster; their button opens the list */
+  var CHAP = {
+    'p1-growth': 1, 'p1-feeding': 1, 'p1-nutrition': 1, 'p1-diarrhea': 1,
+    'p1-genetics': 1, 'p1-neonatology': 1,
+    'p2-heme-onc': 1, 'p2-resp': 1, 'p2-renal': 1, 'p2-endo': 1, 'p2-neuro': 1
+  };
+
+  /* the hook the End module port left for the posters */
+  window.MQ_POSTER = {
+    label: 'Mind maps',
+    chapterHref: function (cid) { return CHAP[cid] ? '#/mindmaps' : null; },
+    lessonHref: function (sid) { return SUB[sid] ? '#/mindmaps/' + SUB[sid] : null; },
+    open: function () { location.hash = '#/mindmaps'; }
+  };
+})();
 
 
 };

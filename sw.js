@@ -1,6 +1,6 @@
 /* ZMS 56 service worker — keeps the site shell usable offline, and never
    drops the working copy until a complete new one is in place */
-var CACHE = 'zms56-v11';
+var CACHE = 'zms56-v12';
 
 var SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 var HEAVY = ['./data.js', './media-images.js', './media-audio.js'];
