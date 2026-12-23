@@ -334,7 +334,7 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
       pill.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:9998;display:flex;align-items:center;gap:9px;" +
         "background:#0f244d;color:#fff;border:0;border-radius:999px;padding:9px 15px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;" +
         "font-size:.8rem;box-shadow:0 8px 22px rgba(15,36,77,.28);cursor:pointer";
-      pill.onclick = function () { open(); };
+      pill.onclick = function () { openRoom(); };
       document.body.appendChild(pill);
     }
     const mm = String(Math.floor(left / 60)).padStart(2, "0");
@@ -342,6 +342,26 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
     pill.innerHTML = '<span style="font-family:ui-monospace,Menlo,monospace;letter-spacing:.14em">' + esc(store.room) + '</span>' +
       '<span style="opacity:.5">·</span>' +
       '<span style="font-family:ui-monospace,Menlo,monospace;font-weight:700">' + mm + ':' + ss + '</span>';
+  }
+
+  /* the pill opens the room he is already in, on whatever it is showing */
+  async function openRoom() {
+    mount();
+    const root = document.getElementById("zmsf-root");
+    if (root) root.style.display = "flex";
+    document.documentElement.style.overflow = "hidden";
+    if (state.watch) { clearInterval(state.watch); state.watch = null; }
+    if (!store.room) { state.view = "home"; render(); return; }
+    try { state.room = await api("state"); } catch (e) { state.view = "home"; render(); return; }
+    const rd = state.room && state.room.round;
+    if (rd && rd.waiting) { state.view = "waiting"; state.sig = ""; render(); return; }
+    if (rd && rd.started_at) {
+      const onPaper = window.MQ && MQ.state && MQ.state.quiz && MQ.state.quiz.room;
+      if (onPaper) { state.view = "session"; startPolling(); return; }   /* already in front of him */
+      startTest({ chapterId: rd.section, lessonId: rd.lesson, no: rd.no, ids: rd.ids, part: rd.part, parts: rd.parts });
+      return;
+    }
+    state.view = "session"; state.sig = ""; render();
   }
 
   /* ---------- the code copies on a tap ---------- */
