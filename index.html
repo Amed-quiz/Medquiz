@@ -5339,7 +5339,7 @@ MQ.boot();
     var written = {};
 
     r.items.forEach(function (it) {
-      var q = qById(it.id);
+      var q = qFor(r, it.id);
       if (!q) return;
       if (it.t === 'mcq') {
         mcqTotal++;
@@ -5374,9 +5374,10 @@ MQ.boot();
       texts: r.texts,
       flags: r.flags,
       written: written,
+      qmap: r.qmap || null,
       items: r.items
     };
-    if (r.kind === 'model') { res.total = mcqTotal; }
+    if (r.kind === 'model' || r.kind === 'end') { res.total = mcqTotal; }
     storeFor(r.kind).results[keyOf(r.gid, r.mod)] = res;
     delete storeFor(r.kind).live[keyOf(r.gid, r.mod)];
     save(r.kind);
@@ -5574,7 +5575,11 @@ MQ.boot();
     var i = Math.max(0, Math.min(run.i, run.items.length - 1));
     run.i = i;
     var it = run.items[i];
-    var q = qById(it.id);
+    var q = qFor(run, it.id);
+    if (!q) {
+      setTimeout(function () { try { MQ.render(); } catch (e) {} }, 300);
+      return '<h1>' + esc(g.name) + '</h1><p class="hint">Preparing the paper…</p>';
+    }
     var total = run.items.length;
     var answered = answeredCount();
     var pct = Math.round(((i + 1) / total) * 100);
@@ -5631,6 +5636,28 @@ MQ.boot();
       h += '<textarea class="say-type fx-type" data-fx="text" data-id="' + esc(it.id) + '" rows="9" ' +
         'placeholder="Type your answer here">' + esc(run.texts[it.id] || '') + '</textarea>';
       h += '<p class="hint" style="margin:8px 0 0">Your answer is kept as you type. It is compared with the key points after you submit.</p>';
+    } else if (kind === 'end' && run.answers[it.id]) {
+      /* an End module paper shows the answer the moment it is picked, like the quiz */
+      var pk = run.answers[it.id];
+      var okPick = optById(q, pk);
+      var showRight = rightOpt(q);
+      h += '<div class="opts" role="group" aria-label="Answer options">';
+      (q.options || []).forEach(function (o) {
+        var cls = 'opt';
+        if (o.is_correct) cls += ' correct';
+        if (o.id === pk) cls += o.is_correct ? ' picked' : ' wrong';
+        if (!o.is_correct && o.id !== pk) cls += ' dim';
+        h += '<button type="button" class="' + cls + '" disabled data-mod="pick" data-opt="' + esc(o.id) + '" aria-pressed="' + (o.id === pk ? 'true' : 'false') + '">' +
+          '<span class="ol">' + esc(o.label) + '</span><span class="ot">' + esc(o.text) + '</span></button>';
+      });
+      h += '</div>';
+      h += '<div class="verdict ' + (okPick && okPick.is_correct ? 'ok' : 'bad') + '">' +
+        (okPick && okPick.is_correct ? '\u2714 Correct' : '\u2715 Incorrect') + '</div>';
+      if (showRight) {
+        h += '<div class="explain"><h4>Correct answer</h4><p class="ans">' + esc(showRight.label + '. ' + showRight.text) + '</p>';
+        h += '<h4 style="margin-top:10px">Explanation</h4><p>' +
+          (q.explanation && String(q.explanation).trim() ? esc(String(q.explanation)) : '<span class="hint">No explanation has been added for this question yet.</span>') + '</p></div>';
+      }
     } else {
       h += '<div class="opts" role="group" aria-label="Answer options">';
       var picked = run.answers[it.id];
@@ -5724,10 +5751,11 @@ MQ.boot();
       { label: isFinal ? 'Final exam' : 'Models', go: '#/' + KIND[kind].path + '/' + g.id },
       { label: 'Model ' + mod }
     ]);
+    if (kind === 'end') h = crumbs([{ label: 'Home', go: '#/' }, { label: 'End module', go: '#/end' }, { label: 'Paediatric', go: '#/end/paed' }, { label: 'Part ' + mod }]);
 
     h += '<div class="score-hero">';
     h += '<div class="big">' + res.score + ' / ' + denom + '</div>';
-    h += '<div class="lbl">' + (isFinal ? 'Final exam · Model ' + mod + ' · ' + esc(g.name) : 'Model ' + mod + ' · ' + esc(g.name)) + '</div>';
+    h += '<div class="lbl">' + (kind === 'end' ? 'Test · part ' + mod + ' · ' + esc(g.name) : (isFinal ? 'Final exam · Model ' + mod + ' · ' + esc(g.name) : 'Model ' + mod + ' · ' + esc(g.name))) + '</div>';
     h += '<div class="pct">' + pct + '% · ' + msg + '</div>';
     h += '</div>';
 
@@ -5795,6 +5823,11 @@ MQ.boot();
   }
 
   /* ---- an End module test: a list of questions, the same runner ---- */
+  /* a paper carries its own questions: the bank does not know the generated ones */
+  function qFor(store, id) {
+    if (store && store.qmap && store.qmap[id]) return store.qmap[id];
+    return qById(id);
+  }
   function endPending(key) {
     try { return (window.MQ_ENDTEST && MQ_ENDTEST.part) ? MQ_ENDTEST.part(key) : null; } catch (e) { return null; }
   }
@@ -5807,10 +5840,13 @@ MQ.boot();
     var p = endPending(key);
     if (!p || !p.parts || !p.parts[mod]) return null;
     var g = endGroup(p, key, mod);
+    var list = p.parts[mod] || [];
+    var qmap = {};
+    list.forEach(function (q) { if (q && q.id) qmap[q.id] = q; });
     run = {
       kind: 'end', gid: key, mod: mod, g: g, gen: 'end-' + (p.at || 1),
-      items: p.parts[mod].map(function (id) { return { t: 'mcq', id: id }; }),
-      i: 0, answers: {}, texts: {}, flags: {},
+      items: list.map(function (q) { return { t: 'mcq', id: q && q.id ? q.id : q }; }),
+      i: 0, answers: {}, texts: {}, flags: {}, qmap: qmap,
       endTs: Date.now() + g.minutes * 60000, started: Date.now()
     };
     confirming = false;
@@ -5829,14 +5865,15 @@ MQ.boot();
     if (!p) return notFound();
     var g = endGroup(p, key, mod);
     var ids = (p.parts && p.parts[mod]) || [];
-    var comp = composition(ids);
+    var sec = (MQ.lookups && MQ.lookups.sectionById) ? MQ.lookups.sectionById((g.sections && g.sections[0]) || '') : null;
+    var secName = (sec && sec.name) || 'Paediatric';
     var h = crumbs([{ label: 'Home', go: '#/' }, { label: 'End module', go: '#/end' }, { label: 'Paediatric', go: '#/end/paed' }, { label: esc(p.title) }]);
     h += '<h1>' + esc(p.title) + (p.parts.B ? ' — part ' + mod : '') + '</h1>';
-    h += '<p class="hint" style="margin-top:-6px;margin-bottom:16px">' + ids.length + ' MCQs · ' + esc(compPhrase(comp.cats)) + ' · ' + timeText(g.minutes) + ' · ' + comp.chapters + ' chapters</p>';
+    h += '<p class="hint" style="margin-top:-6px;margin-bottom:16px">' + ids.length + ' MCQs · ' + esc(secName) + ' · ' + timeText(g.minutes) + '</p>';
     h += '<div class="panel"><div class="panel-head"><h3>Before you begin</h3></div><ul class="mod-rules">';
     h += '<li>The clock starts when you press Begin and keeps running if you leave the page. At zero the paper is submitted by itself.</li>';
     h += '<li>Move between questions with Previous and Next, or tap a number in the grid. Flag anything you want to come back to.</li>';
-    h += '<li>No answer or explanation is shown while the paper runs. The score and a review of every question come after you submit.</li>';
+    h += '<li>The answer and its explanation show as soon as you pick an option. The score and the full review come after you submit.</li>';
     h += '<li>Every MCQ you answer still counts towards Questions you got wrong.</li>';
     if (p.parts.B) h += '<li>' + (mod === 'B' ? 'This is part B of 2.' : 'Part B opens by itself when this part is handed in or its clock runs out.') + '</li>';
     h += '</ul><div class="btn-row" style="margin-top:14px">';
@@ -11718,11 +11755,11 @@ html[data-theme="dark"] .mq-st-row.exact .bar span{background:#2f6fed}
   window.MQ_ENDTEST = {
     /* start a test from a list of question objects */
     start: function (title, list) {
-      var ids = (list || []).map(function (q) { return q && q.id; }).filter(Boolean);
-      if (!ids.length) return false;
-      var parts = { A: ids }, mins = { A: Math.max(5, ids.length) };
-      if (ids.length > MAX) {
-        var two = half(ids);
+      var qs = (list || []).filter(function (q) { return q && q.id; });
+      if (!qs.length) return false;
+      var parts = { A: qs }, mins = { A: Math.max(5, qs.length) };
+      if (qs.length > MAX) {
+        var two = half(qs);
         parts = { A: two[0], B: two[1] };
         mins = { A: Math.max(5, two[0].length), B: Math.max(5, two[1].length) };
       }
