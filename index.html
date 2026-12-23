@@ -11996,7 +11996,7 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
    running, and losing that would be worse than one more minute of the old build. */
 (function () {
   'use strict';
-  var BUILD = 'zms56-v26';
+  var BUILD = 'zms56-v27';
   var checking = false;
   var bar = null;
 
@@ -12121,8 +12121,12 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
     'medquiz.modules.v1': 'deep',
     'medquiz.endtests.v1': 'deep',
     'medquiz.finals.v1': 'deep',
-    'medquiz.room.name.v1': 'lww'
+    'medquiz.room.name.v1': 'lww',
+    'medquiz.myplan.v1': 'lww'
   };
+  /* parts that are sets of things the student did: they only ever grow, so a
+     newer timestamp must not throw the other device's entries away */
+  var UNION = { deep: 1, byat: 1, me: 1, log: 1, maxday: 1, arr: 1 };
 
   function ls(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
@@ -12259,13 +12263,16 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
       if (!PARTS[k]) return;
       var part = doc.p[k];
       if (!isObj(part)) return;
+      var kind = PARTS[k];
       var mine = jget(k), mineT = meta[k] || 0, theirsT = +part.t || 0;
       if (mine === null && ls(k) !== null) mine = { __raw: ls(k) };
-      if (mine !== null && theirsT <= mineT) return;
-      var next = merge(PARTS[k], mine, part.d);
+      if (!UNION[kind] && mine !== null && theirsT < mineT) return;   /* equal stamps still merge */
+      var next = merge(kind, mine, part.d);
+      var sig = JSON.stringify(next);
+      if (mine !== null && JSON.stringify(mine) === sig) { meta[k] = Math.max(mineT, theirsT); return; }
       if (next && typeof next === 'object' && typeof next.__raw === 'string') lsSet(k, next.__raw);
       else jset(k, next);
-      meta[k] = theirsT;
+      meta[k] = Math.max(mineT, theirsT);
       changed++; keys++;
     });
     if (keys) jset(META, meta);
@@ -12483,22 +12490,24 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
     applying = true;
     say();                                     /* the line the last restore asked for */
     var before = snapshot();
-    pullState()
-      .then(rebuildAnswers)
-      .then(function (got) {
+    var fresh = before.n === 0;          /* nothing of this code on this device yet */
+    Promise.all([pullState(), rebuildAnswers()])
+      .then(function (res) {
+        var got = res[1];
         applying = false;
         var after = snapshot(), keys = 0;
         Object.keys(after.p).forEach(function (k) {
           if (JSON.stringify(before.p[k] || null) !== JSON.stringify(after.p[k])) keys++;
         });
         var q = (got && got.ans) || 0, m = keys + ((got && got.wrong) || 0);
-        if (!q && !m) return;
+        if (!q && !m) { say(); return; }
         try { sessionStorage.setItem(SAY, JSON.stringify({ q: q, m: m })); } catch (e) {}
-        /* the app's own modules read their state once, at load: a restore that
-           lands after that needs one clean reload, and only one */
+        /* the app's own modules read their state once, at load, so a first
+           restore needs one clean reload. A device that already holds this
+           code never reloads: it just repaints and waits for the next load. */
         var again = false;
         try { again = sessionStorage.getItem(RELOADED) === '1'; } catch (e) {}
-        if (!again) {
+        if (fresh && !again) {
           try { sessionStorage.setItem(RELOADED, '1'); } catch (e) {}
           try { location.reload(); } catch (e) {}
           return;
@@ -12531,7 +12540,7 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
 
   window.ZMS_SYNC = {
     pull: pullState, push: function () { pending = true; flush(); }, snapshot: snapshot,
-    code: code, store: store, parts: PARTS, v: 'v25',
+    code: code, store: store, parts: PARTS, v: 'v27',
     debug: function () { return { busy: busy, pending: pending, applying: applying, ran: ran }; }
   };
 })();
