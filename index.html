@@ -997,6 +997,83 @@ html[data-theme="dark"] .note-list li.red{background:var(--bad-bg)}
 </style>
 
 <script>window.__MQ_MM_LOADER_OK = !!(window.MQ_MINDMAPS && typeof window.MQ_MINDMAPS.load === "function");</script>
+<style id="mq-borrow-css">
+/* ============================================================
+   ZMS 56 — the four pieces borrowed from the mockups
+   1. the chapter card: lesson rows that act
+   2. the breadcrumb under the header, on every screen below home
+   3. four counters at the top of a module screen
+   4. the attention line and the High yield tag on weak points
+   Navy and the one blue only. No other palette. Dark mode designed.
+   ============================================================ */
+
+/* ---------- 2. breadcrumb ---------- */
+#app > nav.crumbs{margin:0 0 10px}
+nav.crumbs button,nav.crumbs .here{font-size:.74rem}
+nav.crumbs .here{color:var(--muted)}
+
+/* ---------- 1. the chapter card ---------- */
+.mq-ec-row .ec-top{display:flex;align-items:center;gap:8px;margin:0 0 9px}
+.mq-ec-row .ec-top .t{flex:1 1 auto;min-width:0}
+.mq-ec-row .ec-top .q{flex:0 0 auto;font-family:var(--sans);font-size:.64rem;font-weight:700;letter-spacing:.01em;
+  color:var(--navy);background:var(--pale);border:1px solid var(--line);border-radius:999px;padding:2px 8px;white-space:nowrap}
+.ec-done{flex:0 0 auto;width:22px;height:22px;border-radius:999px;border:1.5px solid #c3d2e6;background:#fff;
+  display:grid;place-items:center;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ec-done svg{width:12px;height:12px;color:#fff;opacity:0}
+.ec-done.on{background:var(--navy);border-color:var(--navy)}
+.ec-done.on svg{opacity:1}
+.mq-ec-ticks{gap:6px;margin:0}
+.mq-ec-t{display:inline-flex;align-items:center;justify-content:center;gap:5px;border-radius:9px;
+  font-family:var(--sans);font-size:.72rem;font-weight:700;letter-spacing:.01em;padding:9px 0;min-height:34px}
+.mq-ec-t svg{width:13px;height:13px;flex:0 0 auto}
+.mq-ec-t .ec-ck{display:none}
+.mq-ec-t[aria-pressed="true"] .ec-ck{display:inline-flex}
+.mq-ec-t:first-child{background:var(--navy);border:1px solid var(--navy);color:#fff}
+.mq-ec-t:first-child[aria-pressed="true"]{background:#12335c;border-color:#12335c}
+.mq-ec-t:not(:first-child){background:#fff;border:1px solid #c3d2e6;color:var(--navy)}
+.mq-ec-t:not(:first-child)[aria-pressed="true"]{background:#eaf2fd;border-color:#9dbfe8;color:#12335c}
+.mq-ec-t:active{transform:scale(.985)}
+
+/* ---------- 3. the four counters ---------- */
+.mq-cnt{margin:0 0 16px}
+.mq-cnt-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.mq-cnt-cell{border:1px solid var(--line);border-radius:11px;background:var(--card);padding:9px 4px 8px;text-align:center}
+.mq-cnt-cell b{display:block;font-family:var(--serif);font-size:1.02rem;font-weight:700;color:var(--navy);line-height:1.05}
+.mq-cnt-cell i{display:block;font-style:normal;font-family:var(--sans);font-size:.56rem;font-weight:700;
+  letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin:3px 0 0}
+.mq-cnt-bar{margin:10px 0 0;height:6px;border-radius:999px;background:var(--pale);border:1px solid var(--line);overflow:hidden}
+.mq-cnt-bar span{display:block;height:100%;background:var(--navy);transition:width .25s}
+.mq-cnt-cap{display:flex;align-items:baseline;justify-content:space-between;font-family:var(--sans);
+  font-size:.66rem;color:var(--muted);margin:5px 0 0}
+.mq-cnt-cap b{font-weight:700;color:var(--navy)}
+
+/* ---------- 4. weak points ---------- */
+.wp-attn{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-inline-start:3px solid #c0392b;
+  background:var(--card);border-radius:10px;padding:9px 11px;margin:2px 0 14px}
+.wp-attn b{font-family:var(--sans);font-size:.74rem;font-weight:700;color:var(--ink);white-space:nowrap}
+.wp-attn span{font-family:var(--sans);font-size:.71rem;color:var(--muted);line-height:1.35}
+.wp-attn em{margin-inline-start:auto;font-style:normal;font-family:var(--sans);font-size:.82rem;font-weight:700;color:var(--navy)}
+.wp-hy{flex:0 0 auto;margin-inline-start:3px;font-family:var(--sans);font-size:.58rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+  color:#1d5fc4;background:#eaf2fd;border:1px solid #b9cbe6;border-radius:999px;padding:2px 7px;white-space:nowrap}
+.wp-row.wp-hyrow{padding-block:10px}
+
+/* ---------- dark ---------- */
+html[data-theme="dark"] .mq-ec-row .ec-top .q{background:#101a29;border-color:var(--line);color:#cfe0f7}
+html[data-theme="dark"] .ec-done{background:#101a29;border-color:#34435f}
+html[data-theme="dark"] .ec-done.on{background:#2f6fed;border-color:#2f6fed}
+html[data-theme="dark"] .mq-ec-t:first-child{background:#2f6fed;border-color:#2f6fed;color:#fff}
+html[data-theme="dark"] .mq-ec-t:first-child[aria-pressed="true"]{background:#1f56c4;border-color:#1f56c4}
+html[data-theme="dark"] .mq-ec-t:not(:first-child){background:#101a29;border-color:#34435f;color:#dfe8f7}
+html[data-theme="dark"] .mq-ec-t:not(:first-child)[aria-pressed="true"]{background:#16233a;border-color:#3d5a86;color:#cfe0f7}
+html[data-theme="dark"] .mq-cnt-cell{background:#101a29}
+html[data-theme="dark"] .mq-cnt-cell b,html[data-theme="dark"] .mq-cnt-cap b{color:#cfe0f7}
+html[data-theme="dark"] .mq-cnt-bar{background:#101a29}
+html[data-theme="dark"] .mq-cnt-bar span{background:#2f6fed}
+html[data-theme="dark"] .wp-attn{background:#101a29;border-inline-start-color:#e05a4c}
+html[data-theme="dark"] .wp-attn em{color:#cfe0f7}
+html[data-theme="dark"] .wp-hy{background:#16233a;border-color:#3d5a86;color:#9dc0f5}
+
+</style>
 </head>
 <body>
 <header class="topbar">
@@ -12168,7 +12245,7 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
    the question bank - and a paper or a room round in progress is never interrupted. */
 (function () {
   'use strict';
-  var BUILD = 'zms56-v34';
+  var BUILD = 'zms56-v35';
   var KEY = 'zms56.autotake';
   var busy = false, checking = false, btn = null;
 
@@ -12752,6 +12829,328 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
 })();
 </script>
 
+<script id="mq-borrow-js">
+/* ============================================================
+   ZMS 56 — the four pieces borrowed from the mockups.
+   Additive only: nothing here rewrites a screen that already works.
+   1. the chapter card: each lesson row carries its page chip, three
+      actions (Study, Revision, MCQ) and a done circle
+   2. a breadcrumb under the header on every screen below home
+   3. four counters (lessons, study, revision, mcq) at the top of the
+      module screen and of the checklist
+   4. the attention line and the High yield tag on weak points
+   Every number is computed from the store or the bank. No new store.
+   ============================================================ */
+(function () {
+  'use strict';
+  var MQ = window.MQ;
+  if (!MQ || !MQ.state) return;
+
+  var BIT = { s: 1, r: 2, m: 4 };
+  var CK = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M5 12.5l4.5 4.5L19 7"/></svg>';
+  var ICON = {
+    s: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4 5.5A2.5 2.5 0 016.5 3H19v15H6.5A2.5 2.5 0 004 20.5zM4 18.5A2.5 2.5 0 016.5 16H19"/></svg>',
+    r: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M20 11a8 8 0 10-2.4 5.7M20 5v6h-6"/></svg>',
+    m: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>'
+  };
+
+  function esc(s) { return MQ.esc ? MQ.esc(s) : String(s == null ? '' : s); }
+  function route() { return (MQ.state && MQ.state.route) || []; }
+  function app() { return document.getElementById('app'); }
+  function norm(s) { return String(s || '').replace(/^pp?\.\s*/, '').replace(/\s+/g, ''); }
+
+  /* ---------------- 2. the breadcrumb ---------------- */
+  function readItems(nav) {
+    var out = [], kids = nav.children, i, k, t;
+    for (i = 0; i < kids.length; i++) {
+      k = kids[i];
+      if (k.className && String(k.className).indexOf('sep') > -1) continue;
+      t = (k.textContent || '').trim();
+      if (!t) continue;
+      out.push({ label: t, go: k.getAttribute('data-go') || null });
+    }
+    return out;
+  }
+  function prefixFor(r) {
+    var out = [{ label: 'Home', go: '#/' }];
+    if (r[0] === 'end') {
+      out.push({ label: 'End module', go: '#/end' });
+      if (r[1] === 'paed') out.push({ label: 'Paediatric', go: '#/end/paed' });
+      else if (r[1] === 'im') out.push({ label: 'Internal medicine', go: '#/end/im' });
+    }
+    return out;
+  }
+  function crumbHTML(items, sig) {
+    var h = '<nav class="crumbs" data-mq-bc="1" data-mq-sig="' + esc(sig) + '" aria-label="Breadcrumb">', i, it;
+    for (i = 0; i < items.length; i++) {
+      it = items[i];
+      if (i) h += '<span class="sep">/</span>';
+      if (i === items.length - 1) h += '<span class="here">' + esc(it.label) + '</span>';
+      else if (it.go) h += '<button data-go="' + esc(it.go) + '">' + esc(it.label) + '</button>';
+      else h += '<span class="here">' + esc(it.label) + '</span>';
+    }
+    return h + '</nav>';
+  }
+  function fixCrumbs() {
+    var a = app(); if (!a) return;
+    var r = route();
+    var nav = a.querySelector('nav.crumbs');
+    if (!r.length || !r[0]) { if (nav && nav.getAttribute('data-mq-bc') === '1') nav.parentNode.removeChild(nav); return; }
+    var mine = !!(nav && nav.getAttribute('data-mq-bc') === '1');
+    var items = nav ? readItems(nav) : [];
+    var all;
+    if (mine) {
+      all = items;
+    } else if (items.length && items[0].label.toLowerCase() === 'home') {
+      all = items;                       /* the screen already prints the whole trail */
+    } else {
+      all = prefixFor(r).concat(items);
+      if (all.length < 2) {
+        var h1 = a.querySelector('h1');
+        if (h1 && h1.textContent.trim()) all.push({ label: h1.textContent.trim() });
+      }
+    }
+    /* one level, once */
+    all = all.filter(function (x, i) { return i === 0 || x.label.toLowerCase() !== all[i - 1].label.toLowerCase(); });
+    if (!all.length) return;
+    var sig = all.map(function (x) { return x.label + '>' + (x.go || ''); }).join('|');
+    if (nav && nav.getAttribute('data-mq-sig') === sig) return;
+    var html = crumbHTML(all, sig);
+    if (nav) { nav.outerHTML = html; return; }
+    var tpl = document.createElement('div');
+    tpl.innerHTML = html;
+    var tabs = a.querySelector('.mp-tabs');
+    if (tabs && tabs.parentNode === a) { a.insertBefore(tpl.firstChild, tabs.nextSibling); return; }
+    var anchor = a.firstElementChild;
+    while (anchor && anchor.className && String(anchor.className).indexOf('mq-hello') > -1) anchor = anchor.nextElementSibling;
+    a.insertBefore(tpl.firstChild, anchor || null);
+  }
+
+  /* ---------------- the store the checklist already keeps ---------------- */
+  function bits(id) {
+    try { var v = JSON.parse(localStorage.getItem('medquiz.endcheck.v1') || '{}'); return v[id] | 0; } catch (e) { return 0; }
+  }
+  function setBits(id, f) {
+    try {
+      var v = JSON.parse(localStorage.getItem('medquiz.endcheck.v1') || '{}');
+      if (f) v[id] = f; else delete v[id];
+      localStorage.setItem('medquiz.endcheck.v1', JSON.stringify(v));
+    } catch (e) {}
+  }
+  function totals() { try { return (MQ.endcheck && MQ.endcheck.totals) ? MQ.endcheck.totals() : null; } catch (e) { return null; } }
+
+  /* ---------------- 3. the counters ---------------- */
+  function counterHTML() {
+    var t = totals(); if (!t) return '';
+    var n = t.n || 0;
+    var over = n ? Math.round(100 * (t.s + t.r + t.m) / (3 * n)) : 0;
+    return '<div class="mq-cnt" data-mq-cnt="1">' +
+      '<div class="mq-cnt-grid">' +
+      '<div class="mq-cnt-cell"><b>' + n + '</b><i>lessons</i></div>' +
+      '<div class="mq-cnt-cell"><b>' + t.s + '/' + n + '</b><i>study</i></div>' +
+      '<div class="mq-cnt-cell"><b>' + t.r + '/' + n + '</b><i>revision</i></div>' +
+      '<div class="mq-cnt-cell"><b>' + t.m + '/' + n + '</b><i>mcq</i></div>' +
+      '</div>' +
+      '<div class="mq-cnt-bar"><span style="width:' + over + '%"></span></div>' +
+      '<div class="mq-cnt-cap"><span>Overall progress</span><b>' + over + '%</b></div>' +
+      '</div>';
+  }
+  function paintCounters() {
+    var t = totals(); if (!t) return;
+    var box = document.querySelector('.mq-cnt'); if (!box) return;
+    var n = t.n || 0, over = n ? Math.round(100 * (t.s + t.r + t.m) / (3 * n)) : 0;
+    var b = box.querySelectorAll('.mq-cnt-cell b');
+    if (b.length === 4) { b[0].textContent = n; b[1].textContent = t.s + '/' + n; b[2].textContent = t.r + '/' + n; b[3].textContent = t.m + '/' + n; }
+    var bar = box.querySelector('.mq-cnt-bar span'); if (bar) bar.style.width = over + '%';
+    var cap = box.querySelector('.mq-cnt-cap b'); if (cap) cap.textContent = over + '%';
+  }
+  function placeCounters() {
+    var r = route(), a = app(); if (!a) return;
+    var onModule = (r[0] === 'end' && r[1] === 'paed' && !r[2]);
+    var sum = a.querySelector('.mq-ec-sum');
+    if (sum) {
+      if (sum.getAttribute('data-mq-cnt') === '1') { paintCounters(); return; }
+      var d = document.createElement('div'); d.innerHTML = counterHTML();
+      if (d.firstChild) sum.parentNode.replaceChild(d.firstChild, sum);
+      return;
+    }
+    if (!onModule) return;
+    if (a.querySelector('.mq-cnt')) { paintCounters(); return; }
+    var h1 = a.querySelector('h1'); if (!h1) return;
+    var box = document.createElement('div'); box.innerHTML = counterHTML();
+    if (box.firstChild) h1.parentNode.insertBefore(box.firstChild, h1.nextSibling);
+  }
+
+  /* ---------------- 1. the chapter card ---------------- */
+  var IDX = null, META = null;
+  function reviewIndex() {
+    if (IDX) return IDX;
+    IDX = {};
+    var R = (MQ.endmodule && MQ.endmodule.review) || {};
+    Object.keys(R).forEach(function (t) {
+      (R[t] || []).forEach(function (l) {
+        var k = t + '|' + norm(l.pages);
+        (IDX[k] = IDX[k] || []).push(l.id);
+      });
+    });
+    return IDX;
+  }
+  function lessonMeta() {
+    if (META) return META;
+    META = {};
+    try {
+      (MQ.endcheck.tree() || []).forEach(function (g) {
+        (g.lessons || []).forEach(function (l) { META[l.id] = { tid: g.topic.id, book: l.book }; });
+      });
+    } catch (e) {}
+    return META;
+  }
+  function paintRow(row, id) {
+    var f = bits(id);
+    var done = row.querySelector('.ec-done');
+    if (done) done.className = 'ec-done' + ((f & 7) === 7 ? ' on' : '');
+    row.className = 'mq-ec-row' + ((f & 7) === 7 ? ' is-done' : '');
+    row.querySelectorAll('.mq-ec-t').forEach(function (b) {
+      var k = b.getAttribute('data-ec');
+      b.setAttribute('aria-pressed', (f & BIT[k]) ? 'true' : 'false');
+    });
+  }
+  function decorateRows() {
+    var host = document.querySelector('.mq-ec'); if (!host) return;
+    var hint = document.querySelector('#app .hint');
+    var meta = lessonMeta(), idx = reviewIndex();
+    host.querySelectorAll('.mq-ec-row').forEach(function (row) {
+      var id = row.getAttribute('data-ec-row');
+      if (!id) return;
+      if (row.getAttribute('data-mq-v') === '1') return;
+      var m = meta[id] || null;
+      var lid = null;
+      if (m) { var arr = idx[m.tid + '|' + norm(m.book)] || []; if (arr.length === 1) lid = arr[0]; }
+      var top = row.querySelector('.ec-top');
+      if (top && !top.querySelector('.ec-done')) {
+        var c = document.createElement('button');
+        c.type = 'button'; c.className = 'ec-done' + ((bits(id) & 7) === 7 ? ' on' : '');
+        c.setAttribute('data-ec-all', id);
+        c.setAttribute('aria-label', 'Mark this lesson done, or clear it');
+        c.innerHTML = CK;
+        top.appendChild(c);
+      }
+      if (m) {
+        row.querySelectorAll('.mq-ec-t').forEach(function (b) {
+          var k = b.getAttribute('data-ec'); if (!BIT[k]) return;
+          var label = k === 's' ? 'Study' : (k === 'r' ? 'Revision' : 'MCQ');
+          b.innerHTML = ICON[k] + '<span>' + label + '</span><span class="ec-ck">' + CK + '</span>';
+          if (k === 'm') { b.setAttribute('data-eact', 'topic'); b.setAttribute('data-t', m.tid); b.removeAttribute('data-go'); }
+          else {
+            b.setAttribute('data-go', '#/end/paed/review/' + (k === 's' ? 'notes' : 'flashcards') + '/' + m.tid + (lid ? '/' + lid : ''));
+          }
+        });
+      }
+      row.setAttribute('data-mq-v', '1');
+      paintRow(row, id);
+    });
+    if (hint && hint.getAttribute('data-mq-hint') !== '1' && /three ticks/i.test(hint.textContent || '')) {
+      hint.textContent = 'Open a lesson to work on it: Study takes you to its notes, Revision to its flashcards, MCQ to the questions for that topic. The circle at the end marks the whole lesson done, and clears it again.';
+      hint.setAttribute('data-mq-hint', '1');
+    }
+  }
+  function wireTicks() {
+    var host = document.querySelector('.mq-ec');
+    if (!host || host.getAttribute('data-mq-wire') === '1') return;
+    host.setAttribute('data-mq-wire', '1');
+    host.addEventListener('click', function (e) {
+      var t = e.target;
+      if (!t || !t.closest) return;
+      var all = t.closest('[data-ec-all]');
+      if (all) {
+        var id0 = all.getAttribute('data-ec-all');
+        var f0 = bits(id0);
+        setBits(id0, (f0 & 7) === 7 ? 0 : 7);
+        paintRow(all.closest('.mq-ec-row'), id0);
+        paintCounters();
+        e.preventDefault(); e.stopPropagation();
+        return;
+      }
+      var b = t.closest('.mq-ec-t');
+      if (!b) return;
+      var id = b.getAttribute('data-id'), k = b.getAttribute('data-ec');
+      if (!id || !BIT[k]) return;
+      /* the checklist's own handler has already run and toggled the bit;
+         an action always means done, so set it rather than flip it */
+      setBits(id, bits(id) | BIT[k]);
+      paintRow(b.closest('.mq-ec-row'), id);
+      paintCounters();
+    }, false);
+  }
+
+  /* ---------------- 4. weak points ---------------- */
+  function placeAttn() {
+    var r = route();
+    if (!(r[0] === 'end' && r[1] === 'paed' && r[2] === 'stats')) return;
+    var wp = document.querySelector('.mq-wp'); if (!wp) return;
+    var rows = (MQ.endstats && MQ.endstats.topicRows) ? MQ.endstats.topicRows() : [];
+    var sub = wp.querySelector('.wp-sub');
+    if (sub && !wp.querySelector('.wp-attn')) {
+      var fix = rows.filter(function (x) { return x.wrong > 0; });
+      if (fix.length) {
+        var right = 0, tot = 0;
+        fix.forEach(function (x) { right += Math.max(0, x.at - x.wrong); tot += x.at; });
+        var pc = tot ? Math.round(100 * right / tot) : 0;
+        var d = document.createElement('div');
+        d.className = 'wp-attn';
+        d.innerHTML = '<b>Needs attention</b><span>' + right + ' of ' + tot + ' right on ' +
+          fix.length + (fix.length === 1 ? ' topic' : ' topics') + '</span><em>' + pc + '%</em>';
+        sub.parentNode.insertBefore(d, sub.nextSibling);
+      }
+    }
+    var counts = {}, ids = [];
+    (MQ.endmodule && MQ.endmodule.topics || []).forEach(function (t) {
+      counts[t.id] = (MQ.endmodule.count ? MQ.endmodule.count(t.id) : 0);
+      ids.push(t.id);
+    });
+    if (!ids.length) return;
+    ids.sort(function (a, b) { return counts[b] - counts[a]; });
+    var cut = Math.max(1, Math.round(ids.length / 3));
+    var HY = {};
+    ids.slice(0, cut).forEach(function (id) { HY[id] = 1; });
+    var byId = {};
+    rows.forEach(function (x) { byId[x.id] = x; });
+    wp.querySelectorAll('.wp-row').forEach(function (row) {
+      if (row.querySelector('.wp-hy')) return;
+      var q = row.getAttribute('data-stq') || '';
+      if (q.indexOf('t:') !== 0) return;
+      var tid = q.slice(2);
+      if (!HY[tid]) return;
+      var rec = byId[tid];
+      if (!rec || !(rec.wrong > 0)) return;
+      var tag = document.createElement('span');
+      tag.className = 'wp-hy';
+      tag.textContent = 'High yield';
+      var nm = row.querySelector('.wp-name');
+      if (nm) { row.classList.add('wp-hyrow'); nm.appendChild(document.createTextNode(' ')); nm.appendChild(tag); }
+      else row.insertBefore(tag, row.querySelector('.wp-fix') || null);
+    });
+  }
+
+  /* ---------------- run ---------------- */
+  var busy = false;
+  function decorate() {
+    try { fixCrumbs(); } catch (e) {}
+    try { placeCounters(); } catch (e) {}
+    try { decorateRows(); wireTicks(); } catch (e) {}
+    try { placeAttn(); } catch (e) {}
+  }
+  function schedule() {
+    if (busy) return;
+    busy = true;
+    setTimeout(function () { busy = false; decorate(); }, 30);
+  }
+  try { new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
+  window.addEventListener('hashchange', function () { setTimeout(decorate, 80); });
+  setTimeout(decorate, 60);
+})();
+
+</script>
 </body>
 
 
