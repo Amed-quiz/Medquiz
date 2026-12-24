@@ -2731,6 +2731,19 @@ window.MQ_POSTER = window.MQ_POSTER || {
     return out;
   }
 
+  function sectionsForHard() {
+    var out = [], seen = {}, unknown = false, v = null;
+    try { v = JSON.parse(localStorage.getItem('medquiz.hard.v1') || '{}') || {}; } catch (e) { v = {}; }
+    Object.keys(v).forEach(function (id) {
+      var ent = v[id] || {};
+      var sid = ent.c ? sectionOfChapter(ent.c) : null;
+      if (!sid) { unknown = true; return; }
+      if (!seen[sid]) { seen[sid] = 1; out.push(sid); }
+    });
+    if (unknown || !out.length) return (S.bank.sections || []).map(function (x) { return x.id; });
+    return out;
+  }
+
   function missingForRoute(r) {
     if (!r || !r.length) return [];
     var ids;
@@ -2745,6 +2758,9 @@ window.MQ_POSTER = window.MQ_POSTER || {
     else if (r[0] === 'plan') ids = (r[1] && sectionById(r[1])) ? [r[1]] : [];
     /* the review list only holds questions this student has already answered */
     else if (r[0] === 'wrong') ids = sectionsForQueue();
+    /* saved questions carry the chapter they were saved from; an entry from
+       before that was saved without one falls back to the whole bank */
+    else if (r[0] === 'hard') ids = sectionsForHard();
     else if (r[0] === 'end') {
       /* the End module only ever reads the Paediatrics sections */
       ids = (MQ.module && MQ.module.models && MQ.module.models.paed)
@@ -4260,10 +4276,11 @@ MQ.boot();
   }
 
   /* ---------------- bank lookup ---------------- */
-  var idx = null, idxBank = null;
+  var idx = null, idxBank = null, idxN = -1;
   function qById(id) {
-    if (idxBank !== S.bank) {
-      idxBank = S.bank; idx = {};
+    var n = (S.bank.questions || []).length;      /* sections are appended to the same bank */
+    if (idxBank !== S.bank || idxN !== n) {
+      idxBank = S.bank; idxN = n; idx = {};
       (S.bank.questions || []).forEach(function (q) { if (q && q.id) idx[q.id] = q; });
     }
     return idx[id] || null;
@@ -5617,10 +5634,11 @@ MQ.boot();
   function getLive(kind, gid, mod) { return storeFor(kind).live[keyOf(gid, mod)] || null; }
 
   /* ---------------- bank helpers ---------------- */
-  var idx = null, idxBank = null;
+  var idx = null, idxBank = null, idxN = -1;
   function qById(id) {
-    if (idxBank !== S.bank) {
-      idxBank = S.bank; idx = {};
+    var n = (S.bank.questions || []).length;      /* sections are appended to the same bank */
+    if (idxBank !== S.bank || idxN !== n) {
+      idxBank = S.bank; idxN = n; idx = {};
       (S.bank.questions || []).forEach(function (q) { if (q && q.id) idx[q.id] = q; });
     }
     return idx[id] || null;
@@ -7808,7 +7826,7 @@ MQ.boot();
   function has(id) { return !!readAll()[id]; }
   function setFlag(id, on) {
     var v = readAll();
-    if (on) { if (!v[id]) v[id] = { at: new Date().toISOString() }; }
+    if (on) { if (!v[id]) { var qq = qById(id); v[id] = { at: new Date().toISOString(), c: (qq && qq.chapter_id) || null }; } }
     else { delete v[id]; }
     saveAll(v);
     return !!v[id];
@@ -7820,10 +7838,11 @@ MQ.boot();
   }
 
   /* ---------------- bank lookup ---------------- */
-  var qIdx = null, cIdx = null, idxBank = null;
+  var qIdx = null, cIdx = null, idxBank = null, idxN = -1;
   function ensureIdx() {
-    if (idxBank === S.bank && qIdx) return;
-    idxBank = S.bank; qIdx = {}; cIdx = {};
+    var n = (S.bank.questions || []).length;
+    if (idxBank === S.bank && qIdx && idxN === n) return;
+    idxBank = S.bank; idxN = n; qIdx = {}; cIdx = {};
     (S.bank.questions || []).forEach(function (q) { if (q && q.id) qIdx[q.id] = q; });
     (S.bank.chapters || []).forEach(function (c) { if (c && c.id) cIdx[c.id] = c; });
   }
@@ -11892,7 +11911,8 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
       var rank = 0;
       var dots = {};
       tp.forEach(function (r) { if (r.wrong > 0) { dots[r.id] = rank === 0 ? 'r' : (rank === 1 ? 'a' : 'm'); rank++; } });
-      var nFix = rank;
+      var chFix = ch.filter(function (r) { return r.wrong > 0; }).length;
+      var nFix = rank + chFix;          /* chapters count too: never say nothing while printing one */
 
       function row(key, name, right, total, dot) {
         return '<div class="wp-row" data-stq="' + esc(key) + '" role="button" tabindex="0" aria-label="' + esc('Fix ' + name) + '">' +
@@ -11909,7 +11929,7 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
       var h = '<div class="mq-wp">';
       h += '<h1 class="wp-title">Your Weak Points</h1>';
       h += '<p class="wp-sub">' + (nFix
-        ? nFix + (nFix === 1 ? ' topic to fix' : ' topics to fix')
+        ? nFix + ' to fix'
         : 'Nothing to fix right now') + '</p>';
 
       if (tp.length) {
@@ -11918,7 +11938,9 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
           h += row('t:' + r.id, r.name, Math.max(0, r.at - r.wrong), r.at, dots[r.id]);
         });
         h += '</div>';
-      } else {
+      }
+      /* the empty state only when the page really has nothing to print */
+      if (!tp.length && !ch.length && !(ex && ex.total)) {
         h += '<p class="wp-empty">No topic has an answer on this device yet. Answer a few questions and the topics you miss show up here.</p>';
       }
 
@@ -12957,7 +12979,7 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
    the question bank - and a paper or a room round in progress is never interrupted. */
 (function () {
   'use strict';
-  var BUILD = 'zms56-v43';
+  var BUILD = 'zms56-v44';
   var KEY = 'zms56.autotake';
   var busy = false, checking = false, btn = null;
 
@@ -13211,7 +13233,8 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
     'medquiz.endtests.v1': 'deep',
     'medquiz.finals.v1': 'deep',
     'medquiz.room.name.v1': 'lww',
-    'medquiz.myplan.v1': 'lww'
+    'medquiz.myplan.v1': 'lww',
+    'medquiz.endplan.daysv2': 'deep'
   };
   /* parts that are sets of things the student did: they only ever grow, so a
      newer timestamp must not throw the other device's entries away */
@@ -13595,9 +13618,9 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
            restore needs one clean reload. A device that already holds this
            code never reloads: it just repaints and waits for the next load. */
         var again = false;
-        try { again = sessionStorage.getItem(RELOADED) === '1'; } catch (e) {}
-        if (fresh && !again) {
-          try { sessionStorage.setItem(RELOADED, '1'); } catch (e) {}
+        try { again = sessionStorage.getItem(RELOADED) === c; } catch (e) {}
+        if (!again) {
+          try { sessionStorage.setItem(RELOADED, c); } catch (e) {}
           try { location.reload(); } catch (e) {}
           return;
         }
