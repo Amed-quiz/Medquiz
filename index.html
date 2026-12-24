@@ -1618,6 +1618,26 @@ html[data-theme="dark"] .mq-ec-t.r36-tick[aria-pressed="true"]{background:#2f5fa
 html[data-theme="dark"] .r36-soon{color:#9fb0c8;border-color:#33415a}
 .r36-sooncard .r36-smeta{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.3}
 
+/* ---------- came before: the exam year a question was set in ----------
+   A small chip above the stem, drawn only when the question really carries
+   one year: exam_year if it holds exactly one, otherwise a single
+   parenthetical year in the stem. No year, no chip, nothing invented. */
+.r36-qyear{display:inline-flex;align-items:center;gap:5px;margin:0 0 10px;padding:3px 9px;
+  border-radius:999px;border:1px solid #b9cbe6;background:#eaf2fd;color:#1d5fc4;
+  font-family:var(--sans);font-size:.6rem;font-weight:700;letter-spacing:.06em;
+  text-transform:uppercase;white-space:nowrap;line-height:1.35}
+.r36-qyear svg{width:11px;height:11px;flex:0 0 auto}
+html[data-theme="dark"] .r36-qyear{background:#16233a;border-color:#3d5a86;color:#9dc0f5}
+
+/* the hub's Questions card: its own sentence runs to the end, the card grows.
+   Scoped by .r36-full so the shared .entry .en-d clamp stays two lines everywhere else. */
+.entry.r36-full > .en-d{display:block;-webkit-line-clamp:unset;-webkit-box-orient:initial;overflow:visible;white-space:normal}
+
+/* the multi-sitting form: the year reads as the year, the count reads as a count */
+.r36-qyear b{font-weight:800;letter-spacing:.02em}
+.r36-qyear i{font-style:normal;font-weight:600;letter-spacing:.04em;opacity:.8;padding-inline-start:5px;
+  border-inline-start:1px solid currentColor;margin-inline-start:5px}
+
 </style>
 </head>
 <body>
@@ -9201,7 +9221,7 @@ MQ.boot();
     var by = index(), n = totalPlaced(by);
     var h = crumbs([]);
     h += '<h1>End module</h1>';
-    h += '<p class="hint" style="margin-top:-6px;margin-bottom:18px">The curriculum is split into two parts. Each part holds <b>Quick revision</b> and <b>questions</b>.</p>';
+    h += '<p class="hint" style="margin-top:-6px;margin-bottom:18px">The curriculum is split into three parts. Each part holds <b>Quick revision</b> and <b>questions</b>.</p>';
     h += '<div class="grid grid-3">';
     /* a part with nothing behind it is not shown at all: the payload says which
        parts exist, and today it carries the paediatric one only */
@@ -12840,7 +12860,7 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
    the question bank - and a paper or a room round in progress is never interrupted. */
 (function () {
   'use strict';
-  var BUILD = 'zms56-v37';
+  var BUILD = 'zms56-v39';
   var KEY = 'zms56.autotake';
   var busy = false, checking = false, btn = null;
 
@@ -14137,6 +14157,10 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
 
   function entry(e){
     e.classList.add('r36-entry');
+    /* the Questions card names its three sources in one sentence; that sentence
+       is data, so the card grows to hold it instead of cutting it. Scoped to this
+       one card by its target: every other entry keeps the app's two-line clamp. */
+    if(e.getAttribute('data-go')==='#/end/paed/questions') e.classList.add('r36-full');
     var t=e.querySelector('.en-t'); var tt=t?t.textContent:'';
     var k=/revision|note/i.test(tt)?'book':/mind|poster/i.test(tt)?'layers':/friend|room/i.test(tt)?'users':/question/i.test(tt)?'help':/department|ghamry/i.test(tt)?'build':/cross/i.test(tt)?'share':'stack';
     if(!e.querySelector('.r36-tile')) e.insertBefore(icon(k,1),e.firstChild);
@@ -14562,6 +14586,64 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
     b.insertBefore(row,nm); row.appendChild(nm);
     row.appendChild(el('span','r36-tag','Learn Medicine Smarter'));
   }
+
+  /* ---------------- came before: the exam year ----------------
+     One year: the chip names it. More than one sitting, from several brackets in
+     the stem or from a range in exam_year: the chip names the most recent year and
+     how many sittings there are, counted from the markers themselves. No year, no
+     chip. Nothing is inferred: every number comes out of the question's own data. */
+  function qyearOf(q){
+    try{
+      var ey=String((q&&q.exam_year)||'').trim();
+      var fy=ey.match(/(?:19|20)\d{2}/g)||[];
+      if(fy.length) return { year: Math.max.apply(null,fy.map(Number)), n: fy.length };
+      var s=String((q&&q.stem)||'');
+      var re=/\(\s*(?:(?:Oct|Nov|Dec|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep)[a-z]*\.?\s*)?((?:19|20)\d{2})\s*\)/ig;
+      var ms=s.match(re)||[], ys=[], m;
+      for(var i=0;i<ms.length;i++){ m=/((?:19|20)\d{2})/.exec(ms[i]); if(m) ys.push(Number(m[1])); }
+      if(!ys.length) return null;
+      return { year: Math.max.apply(null,ys), n: ms.length };
+    }catch(e){ return null; }
+  }
+  function qyearLabel(y,n){ return 'Came before '+y+(n>1?(', '+n+' sittings'):''); }
+  function qyearHTML(y,n){
+    var s='<span>Came before \u00b7 <b>'+y+'</b>';
+    if(n>1) s+='<i>'+n+' sittings</i>';
+    return sv('clock')+s+'</span>';
+  }
+  /* the chip lives on the End module only. Every End module question id is
+     collected once; a question that is not in that set never gets a chip. */
+  var ENDIDS=null;
+  function endIds(){
+    if(ENDIDS) return ENDIDS;
+    var set={}, em=window.MQ&&MQ.endmodule;
+    try{
+      if(!em||!em.topics||!em.topics.length) return null;   /* payload not loaded yet: no chip, never a guess */
+      em.topics.forEach(function(t){
+        (em.items(t.id)||[]).forEach(function(x){ if(x&&x.id) set[x.id]=1; });
+      });
+    }catch(e){ return null; }
+    if(Object.keys(set).length) ENDIDS=set;
+    return ENDIDS;
+  }
+  function qyear(){
+    var r=R(); if(r[0]!=='quiz') return;
+    var card=app.querySelector('.qcard'); if(!card) return;
+    var st=window.MQ&&MQ.state, qz=st&&st.quiz;
+    var q=qz&&qz.questions&&qz.questions[qz.i];
+    var ids=endIds();
+    if(!q||!ids||!ids[q.id]){ var old=card.querySelector('.r36-qyear'); if(old) old.parentNode.removeChild(old); return; }
+    var y=qyearOf(q);
+    var had=card.querySelector('.r36-qyear');
+    if(!y){ if(had) had.parentNode.removeChild(had); return; }
+    if(had){ if((had.getAttribute('data-y')||'')!==(y.year+':'+y.n)){ had.innerHTML=qyearHTML(y.year,y.n); had.setAttribute('data-y',y.year+':'+y.n); had.setAttribute('aria-label',qyearLabel(y.year,y.n)); } return; }
+    var b=el('span','r36-qyear',qyearHTML(y.year,y.n));
+    b.setAttribute('data-y',y.year+':'+y.n);
+    b.setAttribute('aria-label',qyearLabel(y.year,y.n));
+    var stem=card.querySelector('.qstem');
+    if(stem) card.insertBefore(b,stem); else card.insertBefore(b,card.firstChild);
+  }
+
   function all(){
     try{brand()}catch(e){}
     try{tabbar()}catch(e){}
@@ -14576,6 +14658,7 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
     try{questions()}catch(e){}
     try{weak()}catch(e){}
     try{plan()}catch(e){}
+    try{qyear()}catch(e){}
   }
   var busy=false;
   function sched(){ if(busy) return; busy=true; setTimeout(function(){ busy=false; all(); },40); }
