@@ -10713,6 +10713,37 @@ function c(){var c7=['tu5dCM4','x19nuv9iqvi','vNvOsfy','CwTOywK','Aw5PBwfS','uev
 })();
 </script>
 <script>
+/* --- a code handed over in the link --------------------------------------
+   ?code=ZMS-XXXX-XXX (or the bare 7 characters) makes that code this
+   browser's code; the block above owns the normalising and the one reload,
+   and after that reload the app pulls that code's rows. Only the exact code
+   shape is accepted, so a junk value in the address can never overwrite the
+   code a student already has. The parameter is dropped from the address once
+   it is applied, and a one-shot guard in sessionStorage stops a reload from
+   applying it twice.                                                     */
+(function () {
+  var m = /[?&]code=([^&]*)/.exec(String(location.search || ''));
+  if (!m) return;
+  var raw = '';
+  try { raw = decodeURIComponent(m[1]).trim().toUpperCase(); } catch (e) { return; }
+  var want = '';
+  if (/^ZMS-[A-Z0-9]{4}-[A-Z0-9]{3}$/.test(raw)) want = raw;
+  else if (/^[A-Z0-9]{4}-[A-Z0-9]{3}$/.test(raw)) want = 'ZMS-' + raw;
+  else if (/^ZMS[A-Z0-9]{7}$/.test(raw)) want = 'ZMS-' + raw.slice(3, 7) + '-' + raw.slice(7);
+  else if (/^[A-Z0-9]{7}$/.test(raw)) want = 'ZMS-' + raw.slice(0, 4) + '-' + raw.slice(4);
+  else return;
+  if (typeof window.__MQ_CODE !== 'function' || typeof window.__MQ_SET_CODE !== 'function') return;
+  var cur = '';
+  try { cur = String(window.__MQ_CODE() || '').toUpperCase(); } catch (e) {}
+  if (cur === want) return;
+  var KEY = 'zms.code.url';
+  try { if (sessionStorage.getItem(KEY) === want) { sessionStorage.removeItem(KEY); return; } } catch (e) {}
+  if (window.__MQ_SET_CODE(raw) === false) return;
+  try { sessionStorage.setItem(KEY, want); } catch (e) {}
+  try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
+})();
+</script>
+<script>
 /* drop the cached question payloads once per bank revision, so a content fix reaches phones that already opened a section */
 (function () {
   var REV = '105';
@@ -13243,7 +13274,7 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
    the question bank - and a paper or a room round in progress is never interrupted. */
 (function () {
   'use strict';
-  var BUILD = 'zms56-v49';
+  var BUILD = 'zms56-v50';
   var KEY = 'zms56.autotake';
   var busy = false, checking = false, btn = null;
 
