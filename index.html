@@ -13243,7 +13243,7 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
    the question bank - and a paper or a room round in progress is never interrupted. */
 (function () {
   'use strict';
-  var BUILD = 'zms56-v48';
+  var BUILD = 'zms56-v49';
   var KEY = 'zms56.autotake';
   var busy = false, checking = false, btn = null;
 
@@ -15399,11 +15399,36 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
      app area empty (the old block was stripped, nothing replaced it). This is
      one small panel instead, and it only ever appears when the renderer came
      back with nothing or with the old not-found block. */
+  /* the app's old "Not found / That page is no longer here" block: on a route
+     this layer draws itself it is a leftover from the first paint, not a fact */
+  function stripLegacy(a){
+    [].forEach.call(a.querySelectorAll('h1'),function(h){
+      if((h.textContent||'').trim()!=='Not found') return;
+      var e=h.nextElementSibling, p=h.parentNode;
+      if(p) p.removeChild(h);
+      if(e && String(e.className).indexOf('empty')>=0 && e.parentNode) e.parentNode.removeChild(e);
+    });
+  }
+
   function invalidPanel(){
     var a=app, mine=a.querySelector('.r36-bad');
     var r=R();
     if(!r.length) return;
-    if(mine) return;              /* already showing: never strip our own panel */
+    /* three routes are claimed by the app with an empty body on purpose: this
+       layer draws them (profile, start studying, today). Their app area is empty
+       for a moment before the panel goes in, which is not a broken link. */
+    var OWN={profile:1,start:1,today:1};
+    if(OWN[r[0]]){
+      if(mine) mine.remove();
+      stripLegacy(a);      /* the app paints its old block before this layer draws the page */
+      return;
+    }
+    if(mine){
+      /* a panel that is still there when real content has arrived was inserted
+         in a moment the app area was empty: it is stale, take it away */
+      if(a.children.length>1) mine.remove();
+      return;
+    }
     var legacy=null;
     [].forEach.call(a.querySelectorAll('h1'),function(h){
       if((h.textContent||'').trim()==='Not found') legacy=h;
