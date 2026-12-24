@@ -1948,6 +1948,11 @@ body[data-r36r="admin"] #app .empty{background:var(--r36-card);border:1px dashed
   font-size:.72rem;padding:9px 14px;max-width:86vw;white-space:normal;text-align:center;line-height:1.45}
 .mq-mm-view .mq-mm-img{border-radius:10px;box-shadow:0 14px 46px rgba(0,0,0,.55)}
 
+/* the mind-map list and the poster viewer sit on the app's own ground, not on
+   the cream paper the old poster grid used */
+#app .mq-mm{background:transparent}
+#app .mq-mm .mq-mm-scroll{background:transparent}
+
 </style>
 </head>
 <body>
@@ -13238,7 +13243,7 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
    the question bank - and a paper or a room round in progress is never interrupted. */
 (function () {
   'use strict';
-  var BUILD = 'zms56-v46';
+  var BUILD = 'zms56-v47';
   var KEY = 'zms56.autotake';
   var busy = false, checking = false, btn = null;
 
