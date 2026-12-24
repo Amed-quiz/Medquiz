@@ -826,6 +826,14 @@ html[data-theme="dark"] .mq-mini{background:#2f6fd0}
 .srcgroup .grid{margin:0}
 .srcgroup .srcall{width:100%;margin:0 0 10px}
 .rv-list{display:flex;flex-direction:column;gap:10px}
+.rv-item{display:flex;flex-direction:column;gap:0}
+.rv-sub{display:flex;flex-direction:column;gap:8px;margin:8px 0 2px;padding-inline-start:12px;border-inline-start:2px solid var(--line)}
+.rv-lesson{display:flex;align-items:center;gap:10px;width:100%;text-align:start;background:var(--pale);border:1px solid var(--line);border-radius:var(--r-md);padding:10px 12px;cursor:pointer;font-family:inherit;color:var(--navy)}
+.rv-lesson:hover{border-color:#c7d6ea}
+.rv-lesson .rl-t{flex:1;min-width:0;font-size:.9rem;line-height:1.3;font-weight:600}
+.rv-lesson .rl-n{flex:none;font-size:.74rem;font-weight:600;background:var(--card,#fff);border:1px solid var(--line);border-radius:999px;padding:2px 8px;white-space:nowrap}
+.rv-row .rv-caret{flex:none;font-size:.72rem;color:var(--muted);margin-inline-start:2px}
+.rv-note{font-size:.74rem;color:var(--muted);line-height:1.45;margin:6px 2px 0}
 .rv-row{display:flex;align-items:center;gap:12px;width:100%;text-align:start;background:var(--card,#fff);border:1px solid var(--line);border-radius:var(--r-md);padding:13px 14px;cursor:pointer;box-shadow:var(--shadow);font-family:inherit}
 .rv-row:hover{border-color:#c7d6ea}
 .rv-row .rv-t{flex:1;min-width:0}
@@ -869,6 +877,10 @@ html[data-theme="dark"] .mq-mini{background:#2f6fd0}
 .qa-item summary:after{position:absolute;right:14px;top:12px;float:none;margin:0}
 html[data-theme="dark"] .rv-row:hover,html[data-theme="dark"] .srcgroup{border-color:#33425f}
 html[data-theme="dark"] .rv-row .rv-n,html[data-theme="dark"] .srcgroup-n{background:#182234;border-color:#2b3a55}
+html[data-theme="dark"] .rv-lesson{background:#182234;border-color:#2b3a55}
+html[data-theme="dark"] .rv-lesson:hover{border-color:#33425f}
+html[data-theme="dark"] .rv-sub{border-inline-start-color:#2b3a55}
+html[data-theme="dark"] .rv-note{color:#93a4bf}
 html[data-theme="dark"] .fc-box.is-back{background:#17223a;border-color:#33425f}
 html[data-theme="dark"] .note-list li.red{background:var(--bad-bg)}
 @media (max-width:420px){.srcgroup{padding:12px}.rv-row{padding:11px 12px}.rv-row .rv-t b{font-size:.95rem}}
@@ -8931,7 +8943,7 @@ MQ.boot();
   var SOURCES = [
     { id: 'ai', name: 'AI questions', ar: 'AI questions', note: 'Generated from the handouts' },
     { id: 'prev', name: 'Previous years', ar: 'Questions from previous years', note: 'Past exam papers' },
-    { id: 'dept', name: 'Department + Dr Ghamry', ar: 'Department + El Ghamry', note: 'The department bank and The department bank and El Ghamry questions together' },
+    { id: 'dept', name: 'Department + Dr Ghamry', ar: 'Department + El Ghamry', note: 'The department bank and El Ghamry questions together' },
     { id: 'cross', name: 'Cross-topic questions', ar: 'Cross-topic questions', note: 'Three tests of 25: Model A, Model B, Model C' }
   ];
   function sourceById(id) {
@@ -9005,6 +9017,58 @@ MQ.boot();
     return h;
   }
 
+  var SRC_OPEN = {};   /* which sections are open on a source list */
+  /* A section is sat as one to three separate tests, chosen by the person.
+     Questions are ordered lesson by lesson; a test names the lessons it
+     holds, and where a question carries no lesson it names the source and
+     the question range instead. Nothing is invented to fill the gap. */
+  function srcTestCount(n) { return n <= 40 ? 1 : (n <= 80 ? 2 : 3); }
+  function sectionOrder(tid, sid, by) {
+    var list = itemsFor(tid, by).filter(function (q) { return sourceOf(q) === sid; });
+    var groups = [], at = {}, loose = [];
+    list.forEach(function (q) {
+      var l = (q.subtopic_id && MQ.lookups.subtopicById(q.subtopic_id)) ? q.subtopic_id : null;
+      if (!l) { loose.push(q); return; }
+      if (!at[l]) { at[l] = { id: l, qs: [] }; groups.push(at[l]); }
+      at[l].qs.push(q);
+    });
+    var out = [];
+    groups.forEach(function (g) { g.qs.forEach(function (q) { out.push({ q: q, l: g.id }); }); });
+    loose.forEach(function (q) { out.push({ q: q, l: null }); });
+    return { items: out, n: list.length };
+  }
+  function srcTests(tid, sid, by) {
+    var sec = sectionOrder(tid, sid, by), n = sec.n, k = srcTestCount(n), out = [], i;
+    if (!n) return out;
+    for (i = 0; i < k; i++) {
+      var from = Math.round(i * n / k), to = Math.round((i + 1) * n / k);
+      var part = sec.items.slice(from, to), ls = [], at = {}, loose = 0, lo = -1, hi = -1;
+      part.forEach(function (x, j) {
+        if (x.l) { if (!at[x.l]) { at[x.l] = { id: x.l, n: 0 }; ls.push(at[x.l]); } at[x.l].n++; }
+        else { loose++; if (lo < 0) lo = from + j + 1; hi = from + j + 1; }
+      });
+      out.push({ n: part.length, qs: part.map(function (x) { return x.q; }), lessons: ls, loose: loose, lo: lo, hi: hi, of: n, from: from });
+    }
+    return out;
+  }
+  function testLine(t, sid) {
+    /* lesson names only where the questions really carry them: the department
+       bank. The other two sources name the source and the range instead. */
+    var parts = [];
+    if (sid === 'dept') {
+      t.lessons.forEach(function (l) {
+        var st = MQ.lookups.subtopicById(l.id);
+        parts.push(esc(st ? st.name : l.id) + ' (' + l.n + ')');
+      });
+    }
+    if (sid !== 'dept' || t.loose) {
+      var sn = (sourceById(sid) || {}).name || 'Questions';
+      var lo = (sid === 'dept') ? t.lo : 1 + t.from;
+      var hi = (sid === 'dept') ? t.hi : t.from + t.n;
+      parts.push(esc(sn) + ' \u00b7 questions ' + lo + (hi > lo ? '\u2013' + hi : '') + ' of ' + t.of);
+    }
+    return parts.join(' \u00b7 ');
+  }
   function renderQuestionsSource(sid) {
     var s = sourceById(sid);
     if (!s) return renderQuestions();
@@ -9020,10 +9084,31 @@ MQ.boot();
         var c = 0;
         itemsFor(t.id, by).forEach(function (q) { if (sourceOf(q) === s.id) c++; });
         if (!c) return;
-        h += '<button type="button" class="rv-row" data-eact="srctopic" data-t="' + esc(t.id) + '" data-s="' + s.id + '">';
-        h += '<span class="rv-t"><b>Topic ' + (i + 1) + ' · ' + esc(t.name) + '</b><span dir="rtl">' + esc(t.ar) + '</span></span>';
-        h += '<span class="rv-n">' + c + '</span>';
-        h += '</button>';
+        var tests = srcTests(t.id, s.id, by);
+        var head = '<span class="rv-t"><b>Topic ' + (i + 1) + ' · ' + esc(t.name) + '</b><span dir="rtl">' + esc(t.ar) + '</span></span>' +
+          '<span class="rv-n">' + c + '</span>';
+        if (!tests.length) return;
+        if (tests.length === 1) {
+          /* one test: the row starts it, and what it covers sits under it */
+          h += '<div class="rv-item"><button type="button" class="rv-row" data-eact="srctopic" data-t="' + esc(t.id) + '" data-s="' + s.id + '">' + head + '</button>' +
+            '<p class="rv-note">' + testLine(tests[0], s.id) + '</p></div>';
+          return;
+        }
+        /* two or three tests: the section opens and the person picks one */
+        var open = !!SRC_OPEN[s.id + ':' + t.id];
+        h += '<div class="rv-item"><button type="button" class="rv-row" data-eact="srctoggle" data-t="' + esc(t.id) + '" data-s="' + s.id + '" aria-expanded="' + (open ? 'true' : 'false') + '">' + head +
+          '<span class="rv-caret" aria-hidden="true">' + (open ? '\u25be' : '\u203a') + '</span></button>';
+        if (open) {
+          h += '<div class="rv-sub">';
+          tests.forEach(function (tt, j) {
+            h += '<div class="rv-item"><button type="button" class="rv-lesson" data-eact="srctest" data-t="' + esc(t.id) + '" data-s="' + s.id + '" data-i="' + j + '">' +
+              '<span class="rl-t">Test ' + (j + 1) + ' of ' + tests.length + '</span>' +
+              '<span class="rl-n">' + tt.n + '</span></button>' +
+              '<p class="rv-note">' + testLine(tt, s.id) + '</p></div>';
+          });
+          h += '</div>';
+        }
+        h += '</div>';
       });
       h += '</div>';
     }
@@ -9097,6 +9182,26 @@ MQ.boot();
     if (act === 'poster') {
       if (window.MQ_POSTER && MQ_POSTER.open) { MQ_POSTER.open(); return; }
       MQ.toast('The posters are not attached yet');
+      return;
+    }
+    if (act === 'srctoggle') {
+      e.preventDefault();
+      var gt = el.getAttribute('data-s') + ':' + el.getAttribute('data-t');
+      SRC_OPEN[gt] = !SRC_OPEN[gt];
+      try { MQ.render(); } catch (er) {}
+      return;
+    }
+    if (act === 'srctest') {
+      e.preventDefault();
+      var qtid = el.getAttribute('data-t'), qsid = el.getAttribute('data-s'), qi = parseInt(el.getAttribute('data-i'), 10) || 0;
+      var tests = srcTests(qtid, qsid);
+      var pick = tests[qi];
+      if (!pick || !pick.qs.length) { MQ.toast('No questions in this test'); return; }
+      var tq = T_BY_ID[qtid];
+      var qlabel = (tq ? tq.name : 'End module') + ' \u00b7 test ' + (qi + 1) + ' of ' + tests.length;
+      if (window.MQ_ENDTEST && MQ_ENDTEST.start) { MQ_ENDTEST.start(qlabel, pick.qs); return; }
+      if (!MQ.extra || !MQ.extra.beginItems) { MQ.toast('The session is not ready'); return; }
+      MQ.extra.beginItems(pick.qs, qlabel, len);
       return;
     }
     if (act === 'srctopic' || act === 'src') {
@@ -12063,7 +12168,7 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
    the question bank - and a paper or a room round in progress is never interrupted. */
 (function () {
   'use strict';
-  var BUILD = 'zms56-v33';
+  var BUILD = 'zms56-v34';
   var KEY = 'zms56.autotake';
   var busy = false, checking = false, btn = null;
 
