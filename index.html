@@ -2426,7 +2426,7 @@ window.MQ_POSTER = window.MQ_POSTER || {
       var p = JSON.parse(localStorage.getItem('medquiz.me.v1') || 'null');
       if (p && typeof p.name === 'string' && p.name.trim()) return p.name.trim().slice(0, 24);
     } catch (e) {}
-    return '\u0623\u062d\u0645\u062f';
+    return '';
   }
 
   function heroFirstVisit() {
@@ -2483,20 +2483,21 @@ window.MQ_POSTER = window.MQ_POSTER || {
 
   function heroCardHTML() {
     var name = heroName(), first = heroFirstVisit();
+    var who = name ? ' \u064a\u0627 ' + name : '';
     var hour = NaN;
     try { hour = new Date().getHours(); } catch (e) {}
     var slot = !isFinite(hour) ? 'any' : (hour >= 4 && hour < 15 ? 'morning' : 'evening');
     var hi, tip;
     if (slot === 'morning') {
-      hi = '\u0635\u0628\u0627\u062d \u0627\u0644\u062e\u064a\u0631 \u064a\u0627 ' + name;
+      hi = '\u0635\u0628\u0627\u062d \u0627\u0644\u062e\u064a\u0631' + who;
       tip = first ? '\u0627\u0628\u062f\u0623 \u0628\u0640\u0661\u0660 \u062f\u0642\u0627\u064a\u0642 \u0645\u0631\u0627\u062c\u0639\u0629 \u0633\u0631\u064a\u0639\u0629 \u0642\u0628\u0644 \u0645\u0627 \u062a\u062d\u0644.'
                   : '\u0631\u0627\u062c\u0639 \u0627\u0644\u0644\u064a \u062e\u062f\u062a\u0647 \u0627\u0645\u0628\u0627\u0631\u062d \u0641\u064a \u0661\u0660 \u062f\u0642\u0627\u064a\u0642 \u0642\u0628\u0644 \u0627\u0644\u062c\u062f\u064a\u062f.';
     } else if (slot === 'evening') {
-      hi = '\u0645\u0633\u0627\u0621 \u0627\u0644\u062e\u064a\u0631 \u064a\u0627 ' + name;
+      hi = '\u0645\u0633\u0627\u0621 \u0627\u0644\u062e\u064a\u0631' + who;
       tip = first ? '\u0645\u0634 \u0639\u0627\u0631\u0641 \u062a\u0628\u062f\u0623 \u0645\u0646\u064a\u0646\u061f \u0627\u0628\u062f\u0623 \u0628\u0623\u0643\u062b\u0631 \u0664\u0660 \u0633\u0624\u0627\u0644 \u0627\u0644\u0637\u0644\u0628\u0629 \u0628\u062a\u063a\u0644\u0637 \u0641\u064a\u0647.'
                   : '\u0644\u0633\u0647 \u0641\u0627\u0636\u0644 \u0645\u0646 \u0627\u0644\u0647\u062f\u0641\u061f \u0665 \u0641\u0644\u0627\u0634 \u0643\u0627\u0631\u062f\u0632 \u0642\u0628\u0644 \u0627\u0644\u0646\u0648\u0645 \u0628\u064a\u062b\u0628\u062a\u0648\u0627.';
     } else {
-      hi = (first ? '\u0623\u0647\u0644\u0627\u064b' : '\u0646\u0648\u0651\u0631\u062a \u062a\u0627\u0646\u064a') + ' \u064a\u0627 ' + name;
+      hi = (first ? '\u0623\u0647\u0644\u0627\u064b' : '\u0646\u0648\u0651\u0631\u062a \u062a\u0627\u0646\u064a') + who;
       tip = first ? '\u062c\u0631\u0651\u0628 \u0662\u0665 \u062f\u0642\u064a\u0642\u0629 Study with me \u0648\u0633\u064a\u0628 \u0627\u0644\u0645\u0648\u0628\u0627\u064a\u0644 \u0628\u0639\u064a\u062f.'
                   : '\u0627\u0644\u0641\u0635\u0644 \u0627\u0644\u0644\u064a \u062e\u0644\u0635\u062a\u0647 \u0628\u0642\u0649 \u062e\u0631\u064a\u0637\u0629\u060c \u0634\u0648\u0641\u0647\u0627 \u0642\u0628\u0644 \u0627\u0644\u0646\u0648\u0645.';
     }
@@ -10228,7 +10229,7 @@ MQ.boot();
     if (!grid || grid.querySelector('[data-endcard]')) return;
     var btn = document.createElement('button');
     btn.className = 'card card-btn section-card';
-    btn.setAttribute('data-go', '#/end');
+    btn.setAttribute('data-go', '#/end/paed');
     btn.setAttribute('data-endcard', '1');
     btn.innerHTML = '<div class="sc-top"><span class="sc-dot"></span><h3>End module</h3></div>' +
       '<div class="sc-meta">' + endPartsText() + '</div>' +
@@ -10923,7 +10924,6 @@ function c(){var c7=['tu5dCM4','x19nuv9iqvi','vNvOsfy','CwTOywK','Aw5PBwfS','uev
   } catch (e) {}
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', sweep);
   else setTimeout(sweep, 0);
-  window.addEventListener('load', sweepAll);
   window.addEventListener('hashchange', sweep);
 })();
 </script>
@@ -13243,7 +13243,7 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
    the question bank - and a paper or a room round in progress is never interrupted. */
 (function () {
   'use strict';
-  var BUILD = 'zms56-v47';
+  var BUILD = 'zms56-v48';
   var KEY = 'zms56.autotake';
   var busy = false, checking = false, btn = null;
 
@@ -14456,13 +14456,13 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
     grid.appendChild(mkCard({title:'Paediatric', meta:fmt(pq)+' questions · '+fmt(pl)+' lessons',
       go:'#/modules/paediatric', icon:'heart', tint:2}));
     grid.appendChild(mkCard({title:'End module', meta:'Paediatric end module'+(topics?' · '+topics+' topics':''),
-      go:'#/modules/end', icon:'layers', tint:3}));
+      go:'#/end/paed', icon:'layers', tint:3}));
   }
   function modulesPage(){
     var h=(location.hash||'').replace(/^#\/?/,'').split('/');
     var kind=(h[0]==='modules'&&h[1])?h[1]:'';
     var a=app, mine=a.querySelector('.r36-mpage');
-    if(kind!=='paediatric'&&kind!=='end'){
+    if(kind!=='paediatric'){
       if(mine) mine.remove();
       [].forEach.call(a.children,function(c){ if(c.getAttribute('data-r36hid')==='1'){ c.style.display=''; c.removeAttribute('data-r36hid'); } });
       return;
@@ -14483,13 +14483,6 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
           go:'#/s/'+p[0], icon:p[2], tint:i+1}));
       });
       sec.appendChild(g);
-    } else {
-      sec.appendChild(el('h1','','End module'));
-      sec.appendChild(el('p','r36-slead','The paediatric end module is live. Internal medicine is still being built.'));
-      var g2=el('div','grid grid-3 r36-slist');
-      g2.appendChild(mkCard({title:'Paediatric', meta:'Quick revision, posters, questions', go:'#/end/paed', icon:'layers', tint:2}));
-      g2.appendChild(mkCard({title:'Internal medicine', meta:'Not built yet', soon:true, icon:'lungs', tint:1}));
-      sec.appendChild(g2);
     }
     a.appendChild(sec);
     hideSibs(a,sec);
@@ -15431,8 +15424,51 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
     a.appendChild(s);
   }
 
+
+  /* ---------------- the numbers on a card and the page it opens ----------------
+     The bank ships a summary of how many questions each section and chapter
+     holds. That summary is written when the bank is built and drifts from the
+     questions that are actually in it. Once a section's questions are on the
+     device they are the truth, so the summary is rewritten from them and every
+     card and every page then reads the same number. */
+  function recount(){
+    var b=null;
+    try{ b=window.MQ&&MQ.state&&MQ.state.bank; }catch(e){ return false; }
+    if(!b||!b.questions||!b.questions.length) return false;
+    var loaded=[];
+    try{ loaded=(window.MQ.loadedSections?MQ.loadedSections():[])||[]; }catch(e){ loaded=[]; }
+    if(!loaded.length) return false;
+    var sec={}, chap={};
+    b.questions.forEach(function(q){
+      var t=(q&&q.type==='mcq')?'mcq':'written';
+      if(q&&q.section_id){ (sec[q.section_id]=sec[q.section_id]||{mcq:0,written:0})[t]++; }
+      if(q&&q.chapter_id){ (chap[q.chapter_id]=chap[q.chapter_id]||{mcq:0,written:0})[t]++; }
+    });
+    b.counts=b.counts||{};
+    b.counts.sections=b.counts.sections||{};
+    b.counts.chapters=b.counts.chapters||{};
+    var changed=false;
+    loaded.forEach(function(id){
+      var now=sec[id];
+      if(!now) return;
+      var was=b.counts.sections[id]||{};
+      if(was.mcq!==now.mcq||was.written!==now.written){ b.counts.sections[id]={mcq:now.mcq,written:now.written}; changed=true; }
+    });
+    Object.keys(chap).forEach(function(id){
+      var now=chap[id], was=b.counts.chapters[id]||{};
+      if(was.mcq!==now.mcq||was.written!==now.written){ b.counts.chapters[id]={mcq:now.mcq,written:now.written}; changed=true; }
+    });
+    return changed;
+  }
+
   function all(){
     try{ document.body.setAttribute('data-r36r', (R()[0]||'')); }catch(e){}
+    try{
+      if(recount()){
+        var g0=app.querySelector('.grid.grid-3');
+        if(g0){ g0.classList.remove('r36-slist'); g0.removeAttribute('data-r36mod'); }
+      }
+    }catch(e){}
     try{brand()}catch(e){}
     try{tabbar()}catch(e){}
     try{cut()}catch(e){}
