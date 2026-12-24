@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>ZMS 56 — كودك القديم</title>
+<meta name="theme-color" content="#0f244d">
+<style>
+  :root{
+    --navy:#0f244d; --deep:#0b1a38; --ink:#12233f; --muted:#5f7291;
+    --line:#dee5ef; --card:#ffffff; --bg:#eef2f8;
+    --shadow:0 1px 2px rgba(15,36,77,.05), 0 10px 24px rgba(15,36,77,.09);
+    --sans:"SF Arabic","Geeza Pro","Noto Kufi Arabic","Segoe UI",Tahoma,system-ui,-apple-system,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh; min-height:100dvh; background:var(--bg); color:var(--ink);
+    font-family:var(--sans); -webkit-font-smoothing:antialiased;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    padding:24px 18px calc(24px + env(safe-area-inset-bottom,0px));
+  }
+  .wrap{width:100%; max-width:420px}
+
+  .mark{display:flex; align-items:center; gap:10px; justify-content:center; margin:0 0 18px}
+  .mark .dot{width:34px;height:34px;border-radius:50%;background:linear-gradient(180deg,#12295a,#0b1a38);
+    color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1rem;
+    box-shadow:0 6px 16px rgba(15,36,77,.28)}
+  .mark .txt{display:flex;flex-direction:column;line-height:1.15}
+  .mark .nm{font-weight:800;letter-spacing:.02em;font-size:.98rem;color:var(--navy)}
+  .mark .tag{font-size:.68rem;color:var(--muted)}
+
+  .card{background:var(--card); border:1px solid var(--line); border-radius:20px; box-shadow:var(--shadow);
+    padding:22px 18px 20px; text-align:center}
+
+  .ico{width:56px;height:56px;border-radius:18px;background:#e8f0fd;display:flex;align-items:center;justify-content:center;
+    margin:0 auto 14px}
+  .ico svg{width:27px;height:27px;fill:none;stroke:#1b4c93;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+
+  h1{margin:0 0 8px; font-size:1.24rem; line-height:1.35; color:var(--navy); letter-spacing:-.01em}
+  p.lead{margin:0 auto 16px; max-width:30ch; font-size:.9rem; line-height:1.65; color:var(--muted)}
+  p.small{margin:12px auto 0; max-width:32ch; font-size:.76rem; line-height:1.6; color:#8593ab}
+
+  .codebox{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; direction:ltr; unicode-bidi:isolate;
+    font-size:1.36rem; font-weight:700; color:var(--navy); background:#eef3fb; border:1px dashed #b9cbe6;
+    border-radius:14px; padding:16px 10px; margin:0 0 14px; letter-spacing:.8px; overflow-wrap:anywhere;
+    -webkit-user-select:all; user-select:all}
+
+  .btns{display:flex; flex-direction:column; gap:9px}
+  .btn{display:inline-flex; align-items:center; justify-content:center; gap:9px; width:100%; min-height:48px;
+    border-radius:14px; font:inherit; font-size:.95rem; font-weight:700; cursor:pointer; text-decoration:none;
+    border:1px solid transparent; -webkit-tap-highlight-color:transparent; transition:background .15s ease, transform .06s ease}
+  .btn:active{transform:scale(.995)}
+  .btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .btn-primary{background:var(--navy); color:#fff}
+  .btn-primary:hover{background:#12295a}
+  .btn-ghost{background:#fff; color:var(--navy); border-color:#cfdaea}
+  .btn-ghost:hover{background:#f6f9fe}
+  .btn.done{background:#e7f6ee; color:#14603c; border-color:#b7e3c9}
+
+  .note{margin:12px 0 0; font-size:.78rem; line-height:1.6; color:#14603c; min-height:1.2em; opacity:0;
+    transition:opacity .18s ease}
+  .note.on{opacity:1}
+  .note.warn{color:#8a4b12}
+  footer{margin:18px 0 0; text-align:center; font-size:.72rem; color:#8593ab; line-height:1.6}
+  .hide{display:none !important}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="mark">
+      <span class="dot" aria-hidden="true">Z</span>
+      <span class="txt"><span class="nm">ZMS 56</span><span class="tag">Learn Medicine Smarter</span></span>
+    </div>
+
+    <main class="card">
+      <div class="ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 21.5s6.8-6.3 6.8-11a6.8 6.8 0 1 0-13.6 0c0 4.7 6.8 11 6.8 11z"/><circle cx="12" cy="10.2" r="2.5"/></svg>
+      </div>
+
+      <!-- state 1: this browser still holds a code -->
+      <div id="hasCode">
+        <h1>كودك من الموقع القديم</h1>
+        <p class="lead">الكود ده محفوظ على الجهاز ده من الموقع القديم. هو حسابك، وشغال على أي جهاز.</p>
+        <div class="codebox" id="codeBox" dir="ltr">—</div>
+        <div class="btns">
+          <a class="btn btn-primary" id="goBtn" href="https://zms56.pages.dev/">
+            افتح الموقع الجديد بكودك
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5"/><path d="M19 5 10 14"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></svg>
+          </a>
+          <button class="btn btn-ghost" type="button" id="copy">
+            <span id="copyLabel">انسخ الكود</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M15 6.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h.5"/></svg>
+          </button>
+        </div>
+        <p class="note" id="note" role="status" aria-live="polite"></p>
+        <p class="small">لو الموقع الجديد ماخدش الكود لوحده، اضغط «عندي كود قديم» في صفحة «كودك وتقدمك» والصقه.</p>
+      </div>
+
+      <!-- state 2: nothing here -->
+      <div id="noCode" class="hide">
+        <h1>مفيش كود على الجهاز ده</h1>
+        <p class="lead">المتصفح ده مفيهوش كود محفوظ من الموقع القديم. لو معاك كودك، اكتبه في الموقع الجديد وهترجعلك كل حاجتك.</p>
+        <div class="btns">
+          <a class="btn btn-primary" href="https://zms56.pages.dev/">
+            افتح الموقع الجديد
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5"/><path d="M19 5 10 14"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></svg>
+          </a>
+        </div>
+        <p class="small">في الموقع: افتح «كودك وتقدمك» ← «عندي كود قديم» ← اكتب الكود، وهترجعلك إجاباتك وخطتك.</p>
+        <p class="small" id="blockedNote"></p>
+      </div>
+    </main>
+
+    <footer>ZMS 56 — Internal Medicine &amp; Pediatrics question bank</footer>
+  </div>
+
+<script>
+(function () {
+  'use strict';
+  var NEW = 'https://zms56.pages.dev/';
+  /* the full ZMS-XXXX-XXX form, and the bare 7 characters some students typed */
+  var FULL = /^ZMS-[A-Z0-9]{3,}(-[A-Z0-9]{2,})?$/i;
+  var BARE = /^[A-Z0-9]{4}-[A-Z0-9]{3}$/i;
+  function norm(v) {
+    if (typeof v !== 'string') return '';
+    var s = v.trim().toUpperCase();
+    if (FULL.test(s)) return s;
+    if (BARE.test(s)) return 'ZMS-' + s;
+    return '';
+  }
+
+  /* the key the app writes the student's code under, and the older one it used
+     to write; a scan of any *code* key is the last resort (friends.js does the
+     same, so a browser that kept only an old key still works) */
+  function readCode() {
+    var out = { code: '', blocked: false };
+    var ls = null;
+    try { ls = window.localStorage; ls.getItem('zms.code'); } catch (e) { out.blocked = true; return out; }
+    function pick(v) { return norm(v); }
+    var c = pick(ls.getItem('zms.code'));
+    if (c) { out.code = c; return out; }
+    c = pick(ls.getItem('zms.sync.owner.v1'));
+    if (c) { out.code = c; return out; }
+    c = pick(ls.getItem('zms_code'));
+    if (c) { out.code = c; return out; }
+    try {
+      for (var i = 0; i < ls.length; i++) {
+        var k = ls.key(i) || '';
+        if (!/code/i.test(k)) continue;
+        c = pick(ls.getItem(k));
+        if (c) { out.code = c; return out; }
+      }
+    } catch (e) {}
+    return out;
+  }
+
+  var found = readCode();
+  var has = document.getElementById('hasCode');
+  var no = document.getElementById('noCode');
+  var note = document.getElementById('note');
+  var copy = document.getElementById('copy');
+  var label = document.getElementById('copyLabel');
+  var box = document.getElementById('codeBox');
+  var go = document.getElementById('goBtn');
+  var timer = null;
+
+  if (found.code) {
+    /* the app shows its code card only while this flag is unset; showing the
+       code here counts as showing it */
+    try { localStorage.setItem('zms.code.seen', '1'); } catch (e) {}
+    box.textContent = found.code;
+    go.href = NEW + '?code=' + encodeURIComponent(found.code);
+    copy.addEventListener('click', function () {
+      function done() {
+        label.textContent = 'اتنسخ';
+        copy.classList.add('done');
+        note.textContent = 'الكود اتنسخ. الصقه في «عندي كود قديم» في الموقع الجديد.';
+        note.className = 'note on';
+        clearTimeout(timer);
+        timer = setTimeout(function () {
+          label.textContent = 'انسخ الكود';
+          copy.classList.remove('done');
+          note.className = 'note';
+          note.textContent = '';
+        }, 2600);
+      }
+      function warn(msg) { note.textContent = msg; note.className = 'note on warn'; }
+      function legacy() {
+        try {
+          var ta = document.createElement('textarea');
+          ta.value = found.code;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.top = '-1000px';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          ta.setSelectionRange(0, found.code.length);
+          var ok = document.execCommand && document.execCommand('copy');
+          document.body.removeChild(ta);
+          return !!ok;
+        } catch (e) { return false; }
+      }
+      function selectIt() {
+        try {
+          var r = document.createRange();
+          r.selectNodeContents(box);
+          var s = window.getSelection();
+          s.removeAllRanges();
+          s.addRange(r);
+          return true;
+        } catch (e) { return false; }
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(found.code).then(done, function () {
+          if (legacy()) return done();
+          if (selectIt()) return warn('الكود متحدد — اضغط نسخ من المتصفح.');
+          warn('الكود قدامك فوق، اكتبه بإيدك.');
+        });
+        return;
+      }
+      if (legacy()) return done();
+      if (selectIt()) return warn('الكود متحدد — اضغط نسخ من المتصفح.');
+      warn('الكود قدامك فوق، اكتبه بإيدك.');
+    });
+  } else {
+    has.classList.add('hide');
+    no.classList.remove('hide');
+    if (found.blocked) {
+      document.getElementById('blockedNote').textContent =
+        'المتصفح مانع القراءة من التخزين هنا، فمقدرناش نشوف الكود. لو فاتح من وضع التصفح المتخفي، افتح الرابط عادي.';
+    }
+  }
+})();
+</script>
+</body>
+</html>
