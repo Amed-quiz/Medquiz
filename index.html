@@ -1638,6 +1638,21 @@ html[data-theme="dark"] .r36-qyear{background:#16233a;border-color:#3d5a86;color
 .r36-qyear i{font-style:normal;font-weight:600;letter-spacing:.04em;opacity:.8;padding-inline-start:5px;
   border-inline-start:1px solid currentColor;margin-inline-start:5px}
 
+/* ---------- the 2x2 source cards: the row grid is for a full-width row, not
+   for a card half the screen wide. Undo it here so the tile, title, description
+   and count stack inside the card, the description is not clipped, and the count
+   reads as a caption instead of a headline that overflows. ---------- */
+.entry-row.r36-cards .entry.r36-entry{display:flex!important;flex-direction:column;align-items:flex-start;
+  gap:8px;text-align:left;padding:12px;min-width:0;overflow:hidden}
+.entry-row.r36-cards .entry.r36-entry > .r36-tile{align-self:flex-start;grid-area:auto!important}
+.entry-row.r36-cards .entry.r36-entry > .en-t,.entry-row.r36-cards .entry.r36-entry > .en-d{grid-area:auto!important;min-width:0;max-width:100%}
+.entry-row.r36-cards .entry.r36-entry > .en-d{-webkit-line-clamp:unset!important;display:block!important;overflow:visible!important;white-space:normal}
+.entry-row.r36-cards .r36-num{margin:2px 0 0;font-family:var(--sans);font-size:.95rem;font-weight:700;line-height:1.1;
+  display:flex;align-items:baseline;gap:4px;max-width:100%;min-width:0;overflow:hidden;color:#0f244d}
+.entry-row.r36-cards .r36-num small{font-size:.55rem;font-weight:700;letter-spacing:.08em;margin-inline-start:4px;
+  white-space:nowrap;color:var(--muted)}
+html[data-theme="dark"] .entry-row.r36-cards .r36-num{color:#cfe0ff}
+
 </style>
 </head>
 <body>
@@ -2474,7 +2489,7 @@ window.MQ_POSTER = window.MQ_POSTER || {
       h += '<div class="verdict ' + (isRight ? 'ok' : 'bad') + '">' + (isRight ? '✔ Correct' : '✕ Incorrect') + '</div>';
       h += '<div class="explain"><h4>Correct answer</h4><p class="ans">' + esc(correctOpt.label + '. ' + correctOpt.text) + '</p>';
       h += '<h4 style="margin-top:10px">Explanation</h4><p>' +
-        (q.explanation && q.explanation.trim() ? esc(q.explanation) : '<span class="hint">No explanation has been added for this question yet.</span>') + '</p>';
+        (mqExpl(q.explanation) || '<span class="hint">No explanation has been added for this question yet.</span>') + '</p>';
       h += sourceLine(q);
       h += '</div>';
     } else {
@@ -2595,7 +2610,7 @@ window.MQ_POSTER = window.MQ_POSTER || {
       h += '<div class="ri-q">' + esc((idx + 1) + '. ' + q.stem) + '</div>';
       h += '<div class="ri-line you"><b>Your answer</b><span>' + (opt ? esc(opt.label + '. ' + opt.text) : 'Not answered') + '</span></div>';
       h += '<div class="ri-line right"><b>Correct</b><span>' + esc(correctOpt.label + '. ' + correctOpt.text) + '</span></div>';
-      if (q.explanation && q.explanation.trim()) h += '<div class="ri-line"><b>Why</b><span>' + esc(q.explanation) + '</span></div>';
+      var _ex = mqExpl(q.explanation); if (_ex) h += '<div class="ri-line"><b>Why</b><span>' + _ex + '</span></div>';
       h += '</div>';
     });
     if (!any) h += '<p class="hint">Nothing to review — every answer was correct.</p>';
@@ -3960,7 +3975,7 @@ window.MQ_POSTER = window.MQ_POSTER || {
       });
       h += '</div>';
       h += '<div class="explain"><h4>Explanation</h4><p>' +
-        (d.explanation.trim() ? esc(d.explanation) : '<span class="hint">No explanation has been added yet.</span>') + '</p></div>';
+        (mqExpl(d.explanation) || '<span class="hint">No explanation has been added yet.</span>') + '</p></div>';
     } else {
       h += '<div class="model-answer"><h4>Model answer</h4><div class="ma-body">' +
         (d.model_answer.trim() ? esc(d.model_answer) : '<span class="hint">No model answer has been added yet.</span>') + '</div></div>';
@@ -4374,7 +4389,7 @@ MQ.boot();
       if (!isRight && right) {
         h += '<div class="explain"><h4>Correct answer</h4><p class="ans">' + esc(right.label + '. ' + right.text) + '</p>';
         h += '<h4 style="margin-top:10px">Explanation</h4><p>' +
-          (q.explanation && q.explanation.trim() ? esc(q.explanation) : '<span class="hint">No explanation has been added for this question yet.</span>') + '</p></div>';
+          (mqExpl(q.explanation) || '<span class="hint">No explanation has been added for this question yet.</span>') + '</p></div>';
       } else if (isRight) {
         var ent = readQ()[q.id];
         var note = !ent
@@ -6373,7 +6388,7 @@ MQ.boot();
       if (showRight) {
         h += '<div class="explain"><h4>Correct answer</h4><p class="ans">' + esc(showRight.label + '. ' + showRight.text) + '</p>';
         h += '<h4 style="margin-top:10px">Explanation</h4><p>' +
-          (q.explanation && String(q.explanation).trim() ? esc(String(q.explanation)) : '<span class="hint">No explanation has been added for this question yet.</span>') + '</p></div>';
+          (mqExpl(q.explanation) || '<span class="hint">No explanation has been added for this question yet.</span>') + '</p></div>';
       }
     } else {
       h += '<div class="opts" role="group" aria-label="Answer options">';
@@ -6422,7 +6437,7 @@ MQ.boot();
     h += '<div class="ri-q">' + esc(n + '. ' + q.stem) + '</div>';
     h += '<div class="ri-line you"><b>Your answer</b><span>' + (opt ? esc(opt.label + '. ' + opt.text) : 'Not answered') + '</span></div>';
     if (right) h += '<div class="ri-line right"><b>Correct</b><span>' + esc(right.label + '. ' + right.text) + '</span></div>';
-    if (q.explanation && q.explanation.trim()) h += '<div class="ri-line"><b>Why</b><span>' + esc(q.explanation) + '</span></div>';
+    var _ex = mqExpl(q.explanation); if (_ex) h += '<div class="ri-line"><b>Why</b><span>' + _ex + '</span></div>';
     h += sourceLine(q);
     h += '</div>';
     return h;
@@ -7883,7 +7898,7 @@ MQ.boot();
         if (correctOpt) {
           h += '<div class="explain"><h4>Correct answer</h4><p class="ans">' + esc(correctOpt.label + '. ' + correctOpt.text) + '</p>';
           h += '<h4 style="margin-top:10px">Explanation</h4><p>' +
-            (q.explanation && q.explanation.trim() ? esc(q.explanation) : '<span class="hint">No explanation has been added for this question yet.</span>') + '</p></div>';
+            (mqExpl(q.explanation) || '<span class="hint">No explanation has been added for this question yet.</span>') + '</p></div>';
         }
       } else {
         h += '<p class="hint" style="margin-top:14px">Choose one option to see the answer and explanation.</p>';
@@ -8696,7 +8711,7 @@ MQ.boot();
       h += '<div class="review-item mq-rev">';
       h += '<div class="ri-q">' + esc(q.stem) + '</div>';
       if (right) h += '<div class="ri-line right"><b>Correct</b><span>' + esc(right.label + '. ' + right.text) + '</span></div>';
-      h += '<div class="mq-revbox" id="mqRev-' + esc(q.id) + '" hidden>' + (q.explanation && q.explanation.trim() ? '<p>' + esc(q.explanation) + '</p>' : '<p class="hint">مفيش شرح للسؤال ده لسه.</p>') + '</div>';
+      h += '<div class="mq-revbox" id="mqRev-' + esc(q.id) + '" hidden>' + (mqExpl(q.explanation) ? '<p>' + mqExpl(q.explanation) + '</p>' : '<p class="hint">مفيش شرح للسؤال ده لسه.</p>') + '</div>';
       h += '<div class="btn-row" style="margin-top:10px"><button type="button" class="btn btn-outline btn-sm" data-sact="rev" data-q="' + esc(q.id) + '">راجع السؤال</button></div>';
       h += '</div>';
     });
@@ -8859,6 +8874,9 @@ MQ.boot();
       return h;
     }
     if (r[0] === 'progress') return progressHTML();
+    /* the profile panel is drawn by the shell script below, so the router must
+       claim the route instead of falling through to Not found */
+    if (r[0] === 'profile') return '';
     var sub = r[1] || '';
     if (sub === 'verse') {
       if (!run || run.startedAt) return MQ.crumbs([{ label: 'Home', go: '#/' }, { label: 'Study session' }]) + setupHTML();
@@ -10586,7 +10604,7 @@ function c(){var c7=['tu5dCM4','x19nuv9iqvi','vNvOsfy','CwTOywK','Aw5PBwfS','uev
   } catch (e) {}
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', sweep);
   else setTimeout(sweep, 0);
-  window.addEventListener('load', sweep);
+  window.addEventListener('load', sweepAll);
   window.addEventListener('hashchange', sweep);
 })();
 </script>
@@ -12815,6 +12833,34 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
     return String(e);
   }
 
+  /* ---- one explanation renderer for every surface ----
+     A newline in the string is a line break on screen: one span per line, each
+     line escaped as text, each laid out on its own direction so an Arabic line
+     under English lines does not come out mirrored. Nothing becomes markup. */
+  function esc1(s) {
+    return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+  }
+  function explHTML(e) {
+    var t = text(e);
+    if (!t) return '';
+    var lines = String(t).replace(/\r\n?/g, '\n').split('\n');
+    while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+    var out = '';
+    for (var i = 0; i < lines.length; i++) out += '<span class="ex-line" dir="auto">' + esc1(lines[i]) + '</span>';
+    return out;
+  }
+  try { window.mqExpl = explHTML; } catch (e0) {}
+  try {
+    if (!document.getElementById('mqExplCss')) {
+      var st0 = document.createElement('style');
+      st0.id = 'mqExplCss';
+      st0.textContent = '.ex-line{display:block}.ex-line+.ex-line{margin-top:4px}';
+      document.head.appendChild(st0);
+    }
+  } catch (e1) {}
+
   function fixQuestion(q) {
     if (!q || typeof q !== 'object') return false;
     if (q.explanation && typeof q.explanation === 'object') { q.explanation = text(q.explanation); return true; }
@@ -12840,10 +12886,25 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
     fixList(S.bank.questions);
   }
 
-  setInterval(sweep, 200);
-  window.addEventListener('hashchange', function () { setTimeout(sweep, 120); });
-  window.addEventListener('load', sweep);
-  setTimeout(sweep, 600);
+  /* the End module payload is a second, separate list; sweep it too */
+  var seenEnd = 0;
+  function sweepEnd() {
+    var em = window.MQ && window.MQ.endmodule;
+    if (!em || !em.topics || !em.topics.length) return;
+    var n = 0, fixed = 0;
+    em.topics.forEach(function (t) {
+      var list = em.items(t.id) || [];
+      n += list.length;
+      fixed += fixList(list);
+    });
+    if (fixed) window.__MQ_EXPL_END_OBJ = (window.__MQ_EXPL_END_OBJ || 0) + fixed;
+    if (n !== seenEnd) { seenEnd = n; window.__MQ_EXPL_END_N = n; }
+  }
+  function sweepAll() { sweep(); sweepEnd(); }
+  setInterval(sweepAll, 200);
+  window.addEventListener('hashchange', function () { setTimeout(sweepAll, 120); });
+  window.addEventListener('load', sweepAll);
+  setTimeout(sweepAll, 600);
   window.__MQ_FIX_EXPL = function () { seen = -1; sweep(); };
 })();
 
@@ -12860,7 +12921,7 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
    the question bank - and a paper or a room round in progress is never interrupted. */
 (function () {
   'use strict';
-  var BUILD = 'zms56-v39';
+  var BUILD = 'zms56-v42';
   var KEY = 'zms56.autotake';
   var busy = false, checking = false, btn = null;
 
@@ -13962,7 +14023,8 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
         var mt=meta?meta.textContent.trim():'';
         var key=/internal/i.test(name)?'internal-medicine':/part 1/i.test(name)?'pediatrics-1':/part 2/i.test(name)?'pediatrics-2':/ghamry/i.test(name)?'dr-ghamry':'';
         var mcq=0, wr=0;
-        if(counts&&counts.sections&&counts.sections[key]){ mcq=counts.sections[key].mcq||0; wr=counts.sections[key].written||0; }
+        if(counts&&counts.sections&&counts.sections[key]){ mcq=counts.sections[key].mcq||0; }
+        wr=answeredIn(key);
         var les=lessonsBySection[key]||0;
         var k=/paed|child/i.test(name)?'heart':/medicine|internal/i.test(name)?'lungs':/ghamry/i.test(name)?'shield':'stack';
         if(/end module/i.test(name)) k='layers';
@@ -13981,7 +14043,7 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
           var pct=Math.round(100*wr/mcq);
           barwrap.appendChild(el('div','r36-sbar','<i style="width:'+pct+'%"></i>'));
           var foot=el('div','r36-sfoot');
-          foot.appendChild(el('b','',pct+'% completed'));
+          foot.appendChild(el('b','',pct+'% answered'));
           foot.appendChild(el('span','',fmt(wr)+' / '+fmt(mcq)));
           barwrap.appendChild(foot);
         }
@@ -14532,8 +14594,9 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
     try{
       var bk=window.MQ.state.bank, qs=0, wr=0, les=0, secs=0;
       if(bk&&bk.counts&&bk.counts.sections){
-        Object.keys(bk.counts.sections).forEach(function(k){ qs+=(bk.counts.sections[k].mcq||0); wr+=(bk.counts.sections[k].written||0); secs++; });
+        Object.keys(bk.counts.sections).forEach(function(k){ qs+=(bk.counts.sections[k].mcq||0); secs++; });
       }
+      wr=answeredMap().total;
       if(bk&&bk.subtopics) les=bk.subtopics.length;
       if(qs){
         var c4=el('div','r36-pcard');
@@ -14644,6 +14707,52 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
     if(stem) card.insertBefore(b,stem); else card.insertBefore(b,card.firstChild);
   }
 
+
+  /* ---------------- answered counts, read from his own answers ----------------
+     counts.sections[key].written is how many written questions a section HOLDS,
+     not what he has done. The bar and the profile line must mean answered over
+     total, so both are computed here from the answer store, by mapping each
+     answered question id to its section. */
+  var ANSMAP=null;
+  function answerStore(){
+    /* the app keeps every answer inside its own store, medquiz.me.v1, under .ans */
+    try{
+      var st=JSON.parse(localStorage.getItem('medquiz.me.v1')||'{}')||{};
+      return (st&&st.ans&&typeof st.ans==='object')?st.ans:{};
+    }catch(e){ return {}; }
+  }
+  function answeredMap(){
+    var byId={}, m={total:0,bySection:{}};
+    try{
+      var b=window.MQ&&MQ.state&&MQ.state.bank;
+      (b&&b.questions||[]).forEach(function(q){ if(q&&q.id) byId[q.id]=q.section_id||''; });
+      var em=window.MQ&&MQ.endmodule;
+      if(em&&em.topics&&em.topics.length){
+        em.topics.forEach(function(tp){ (em.items(tp.id)||[]).forEach(function(q){ if(q&&q.id&&byId[q.id]==null) byId[q.id]=q.section_id||''; }); });
+      }
+    }catch(e){}
+    var ans=answerStore();
+    Object.keys(ans||{}).forEach(function(id){
+      m.total++;
+      var s=byId[id]; if(s) m.bySection[s]=(m.bySection[s]||0)+1;
+    });
+    return m;
+  }
+  function answeredIn(sectionId){ var m=answeredMap(); return (m.bySection[sectionId]||0); }
+
+
+  /* a route the router does not claim still prints its Not found card; when a
+     panel owns the screen, that card is noise. Remove it on every render. */
+  function clearNotFound(a){
+    [].forEach.call(a.querySelectorAll('h1'),function(h){
+      if((h.textContent||'').trim()!=='Not found') return;
+      var e=h.nextElementSibling;
+      var p=h.parentNode;
+      if(p) p.removeChild(h);
+      if(e && e.className && String(e.className).indexOf('empty')>=0 && e.parentNode) e.parentNode.removeChild(e);
+    });
+  }
+
   function all(){
     try{brand()}catch(e){}
     try{tabbar()}catch(e){}
@@ -14659,6 +14768,7 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
     try{weak()}catch(e){}
     try{plan()}catch(e){}
     try{qyear()}catch(e){}
+    try{clearNotFound(app)}catch(e){}
   }
   var busy=false;
   function sched(){ if(busy) return; busy=true; setTimeout(function(){ busy=false; all(); },40); }
