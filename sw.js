@@ -1,6 +1,12 @@
 /* ZMS 56 service worker — keeps the site shell usable offline, and never
    drops the working copy until a complete new one is in place */
-var CACHE = 'zms56-v35';
+/* The cache name comes from the page that registers the worker: ./sw.js?b=<BUILD>.
+   The page's BUILD and this CACHE therefore move together on every push, and a new
+   BUILD is a new script URL, which is what makes the browser install a new worker. */
+var BUILD = (function () {
+  try { return new URL(self.location.href).searchParams.get('b') || ''; } catch (e) { return ''; }
+})();
+var CACHE = BUILD || 'zms56-v35';
 
 var SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 var HEAVY = ['./data.js', './media-images.js', './media-audio.js'];
@@ -19,8 +25,12 @@ self.addEventListener('install', function (e) {
           }).catch(function () {});
         }));
       })
-      .then(function () { return self.skipWaiting(); })
+      /* no skipWaiting here: a new worker must WAIT, so the page can offer the update */
   );
+});
+
+self.addEventListener('message', function (e) {
+  if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
 self.addEventListener('activate', function (e) {
