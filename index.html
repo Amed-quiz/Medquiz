@@ -1689,6 +1689,90 @@ html[data-theme="dark"] .chapter-card .cc-tags .tag{background:#16233a;border-co
 html[data-theme="dark"] .r36-tcard{background:#101a29}
 html[data-theme="dark"] .r36-tcard h3,html[data-theme="dark"] .r36-trow .r36-tnum{color:#cfe0f7}
 
+/* ================= batch two ================= */
+
+/* ---------- one icon per chapter or topic, the app's own SVG set ---------- */
+.r36-ci{flex:0 0 auto;width:36px;height:36px;border-radius:11px;display:grid;place-items:center;
+  background:#eaf2fd;border:1px solid #d5e3f6;color:#1d5fc4}
+.r36-ci svg{width:18px;height:18px}
+.r36-ci.t2{background:#eaf6ef;border-color:#cfe7da;color:#1c7a4f}
+.r36-ci.t3{background:#eef0fb;border-color:#d8ddf4;color:#3a4a9e}
+.r36-ci.t0{background:#fdf2e8;border-color:#f0dcc6;color:#a8631c}
+html[data-theme="dark"] .r36-ci{background:#16233a;border-color:#33415a;color:#9dc0f5}
+html[data-theme="dark"] .r36-ci.t2{background:#132a20;border-color:#2a4a38;color:#7fd0a4}
+html[data-theme="dark"] .r36-ci.t3{background:#1a1e33;border-color:#333a5c;color:#a8b3f0}
+html[data-theme="dark"] .r36-ci.t0{background:#2a1e12;border-color:#4a3722;color:#e0a86a}
+
+/* chapter card with its icon */
+.chapter-card{display:flex;align-items:flex-start;gap:11px;padding:13px 40px 13px 13px}
+.chapter-card .r36-ccbody{flex:1 1 auto;min-width:0}
+
+/* ---------- the category screen ---------- */
+#app .cat{display:grid;grid-template-columns:36px minmax(0,1fr) auto 14px;align-items:center;gap:11px;
+  width:100%;text-align:start;background:var(--card);border:1px solid var(--line);border-radius:14px;
+  box-shadow:var(--shadow);padding:12px;margin:0 0 9px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#app .cat:active{transform:scale(.995)}
+#app .cat .r36-ci{grid-column:1}
+#app .cat .cat-name,#app .cat b{font-family:var(--serif);font-size:.96rem;color:var(--navy);font-weight:700;min-width:0}
+#app .cat .cat-meta{display:block;font-family:var(--sans);font-size:.72rem;color:var(--muted);margin-top:3px}
+#app .cat .cat-go{font-size:1.1rem;color:#9fb0c8;line-height:1}
+html[data-theme="dark"] #app .cat{background:#101a29}
+html[data-theme="dark"] #app .cat .cat-name,html[data-theme="dark"] #app .cat b{color:#e6eefb}
+
+/* ---------- source topic and test lists, review lists ---------- */
+#app .rv-list{background:transparent;border:0;padding:0}
+#app .rv-item{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);margin:0 0 9px;overflow:hidden}
+#app .rv-row{display:grid;grid-template-columns:36px minmax(0,1fr) auto 14px;align-items:center;gap:11px;
+  width:100%;text-align:start;background:transparent;border:0;padding:12px;cursor:pointer;font:inherit}
+#app .rv-row .rv-t b{display:block;font-family:var(--serif);font-size:.95rem;color:var(--navy);font-weight:700}
+#app .rv-row .rv-t span{display:block;font-family:var(--sans);font-size:.72rem;color:var(--muted);margin-top:2px}
+#app .rv-row .rv-n{font-family:var(--sans);font-size:.8rem;font-weight:700;color:var(--navy);
+  background:var(--pale);border:1px solid var(--line);border-radius:999px;padding:2px 9px;white-space:nowrap}
+#app .rv-row .rv-caret{color:#9fb0c8;font-size:1rem;line-height:1}
+#app .rv-sub{padding:0 12px 8px}
+#app .rv-sub .rv-item{box-shadow:none;border-style:dashed;margin:0 0 8px}
+#app .rv-sub .rv-lesson{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;
+  background:transparent;border:0;padding:10px 4px;cursor:pointer;font:inherit;text-align:start}
+#app .rv-sub .rv-lesson .rl-t{font-family:var(--sans);font-size:.82rem;font-weight:650;color:var(--ink)}
+#app .rv-sub .rv-lesson .rl-n{font-family:var(--sans);font-size:.76rem;color:var(--muted)}
+#app .rv-note{font-family:var(--sans);font-size:.72rem;color:var(--muted);margin:0 0 10px;padding:0 4px}
+html[data-theme="dark"] #app .rv-item{background:#101a29}
+html[data-theme="dark"] #app .rv-row .rv-t b{color:#e6eefb}
+html[data-theme="dark"] #app .rv-row .rv-n{background:#16233a;color:#cfe0f7}
+
+/* ---------- the question screen ---------- */
+#app .qcard{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);
+  padding:16px;margin:0 0 14px}
+#app .qstem{font-family:var(--serif);font-size:1.02rem;line-height:1.42;color:var(--navy);margin:0 0 14px;font-weight:700}
+#app .opts{display:flex;flex-direction:column;gap:9px}
+#app .opt{display:flex;align-items:center;gap:11px;width:100%;text-align:start;background:#fff;
+  border:1px solid #d9e3f1;border-radius:14px;padding:12px;cursor:pointer;font:inherit;
+  -webkit-tap-highlight-color:transparent}
+#app .opt .ol{flex:0 0 26px;height:26px;border-radius:9px;display:grid;place-items:center;
+  background:#eef3fb;border:1px solid #d5e0ef;color:#1d5fc4;font-family:var(--sans);font-size:.72rem;font-weight:800}
+#app .opt .ot{font-family:var(--sans);font-size:.88rem;color:var(--ink);line-height:1.35}
+#app .opt[aria-pressed="true"],#app .opt.sel{border-color:#1d5fc4;background:#f4f8ff}
+#app .qcard .hint{font-family:var(--sans);font-size:.76rem;color:var(--muted)}
+#app .quiz-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
+html[data-theme="dark"] #app .qcard{background:#101a29}
+html[data-theme="dark"] #app .qstem{color:#e6eefb}
+html[data-theme="dark"] #app .opt{background:#0d1626;border-color:#2a3854}
+html[data-theme="dark"] #app .opt .ot{color:#dfe8f7}
+html[data-theme="dark"] #app .opt .ol{background:#16233a;border-color:#33415a;color:#9dc0f5}
+
+/* the icons draw with the tile's colour: the app's SVG set carries no stroke of its own */
+.r36-ci svg{stroke:currentColor;fill:none}
+/* the category row: the icon takes the place of the letter badge */
+#app .cat{grid-template-columns:36px minmax(0,1fr) 14px}
+#app .cat .cat-ico{display:none}
+#app .cat .cat-body{min-width:0}
+
+/* the app's .card / .card-btn rules are more specific than a bare class, so the
+   chapter card has to name them to lay its icon beside the text */
+#app .chapter-card.card.card-btn{display:flex!important;align-items:flex-start;gap:11px;
+  padding:13px 40px 13px 13px;text-align:start}
+#app .chapter-card .r36-ci{margin-top:2px}
+
 </style>
 </head>
 <body>
@@ -4382,13 +4466,13 @@ MQ.boot();
       h += '<div class="empty"><div class="e-ico">✓</div><h3>Nothing due right now</h3>' +
         '<p>' + all.length + ' question' + (all.length === 1 ? '' : 's') + ' still in the queue' +
         (up.count ? ', the next ' + (up.count === 1 ? 'one comes' : 'ones come') + ' back ' + whenText(new Date(up.next).toISOString()) + '.' : '.') + '</p>' +
-        '<p class="hint">Kept in this browser on this device.</p>' +
+        '<p class="hint">محفوظ على كودك، وبيرجعلك على أي جهاز تدخل عليه.</p>' +
         '<div class="btn-row" style="justify-content:center;margin-top:16px"><button class="btn btn-outline" data-go="#/">Back to home</button></div></div>';
       return h;
     }
     h += '<div class="empty"><div class="e-ico">✓</div><h3>Nothing here right now</h3>' +
       '<p>Questions you answer wrong while practising come into this list. Each one comes back after a day, then after 3, 7 and 21 days, and leaves the list after the last one.</p>' +
-      '<p class="hint">Kept in this browser on this device.</p>' +
+      '<p class="hint">محفوظ على كودك، وبيرجعلك على أي جهاز تدخل عليه.</p>' +
       '<div class="btn-row" style="justify-content:center;margin-top:16px"><button class="btn btn-outline" data-go="#/">Back to home</button></div></div>';
     return h;
   }
@@ -4477,7 +4561,7 @@ MQ.boot();
     if (left) h += '<button class="btn btn-primary" data-wrong="again">Review what is due</button>';
     h += '<button class="btn btn-outline" data-go="#/">Back to home</button>';
     h += '</div>';
-    h += '<p class="hint" style="margin:12px 0 0">Kept in this browser on this device.</p></div>';
+    h += '<p class="hint" style="margin:12px 0 0">محفوظ على كودك، وبيرجعلك على أي جهاز تدخل عليه.</p></div>';
     return h;
   }
 
@@ -4505,7 +4589,7 @@ MQ.boot();
     h += due.length
       ? '<button class="btn btn-primary btn-sm" data-go="#/wrong">Review them (' + due.length + ' due)</button>'
       : '<button class="btn btn-outline btn-sm" data-go="#/wrong">See the list</button>';
-    h += '<p class="hint" style="margin:12px 0 0">Kept in this browser on this device.</p>';
+    h += '<p class="hint" style="margin:12px 0 0">محفوظ على كودك، وبيرجعلك على أي جهاز تدخل عليه.</p>';
     h += '</section>';
     var box = document.createElement('div');
     box.innerHTML = h;
@@ -7872,7 +7956,7 @@ MQ.boot();
     h += '<h1>الأسئلة المحفوظة</h1>';
     h += '<div class="empty"><div class="e-ico">\u2605</div><h3>مفيش أسئلة متعلّمة صعبة</h3>' +
       '<p>لما تعلّم سؤال إنه صعب من صفحة السؤال بزرار «صعب؟»، هيرجع هنا عشان تلاقيه بسرعة.</p>' +
-      '<p class="hint">محفوظة في المتصفح على الجهاز ده.</p>' +
+      '<p class="hint">محفوظة على كودك، وبترجعلك على أي جهاز تدخل عليه.</p>' +
       '<div class="btn-row" style="justify-content:center;margin-top:16px">' +
       '<button class="btn btn-outline" data-go="#/">Back to home</button></div></div>';
     return h;
@@ -7897,7 +7981,7 @@ MQ.boot();
         '</div>';
     });
     h += '</div>';
-    h += '<p class="hint" style="margin:16px 0 0">محفوظة في المتصفح على الجهاز ده.</p>';
+    h += '<p class="hint" style="margin:16px 0 0">محفوظة على كودك، وبترجعلك على أي جهاز تدخل عليه.</p>';
     return h;
   }
 
@@ -7984,7 +8068,7 @@ MQ.boot();
     h += '<h2 style="margin:0 0 6px">الأسئلة المحفوظة</h2>';
     h += '<p class="hint" style="margin:0 0 12px">' + n + (n === 1 ? ' سؤال متعلّم صعب.' : ' أسئلة متعلّمة صعبة.') + '</p>';
     h += '<button class="btn btn-outline btn-sm" data-go="#/hard">افتح القائمة</button>';
-    h += '<p class="hint" style="margin:12px 0 0">محفوظة في المتصفح على الجهاز ده.</p>';
+    h += '<p class="hint" style="margin:12px 0 0">محفوظة على كودك، وبترجعلك على أي جهاز تدخل عليه.</p>';
     h += '</section>';
     var box = document.createElement('div');
     box.innerHTML = h;
@@ -11941,7 +12025,7 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
       }
       /* the empty state only when the page really has nothing to print */
       if (!tp.length && !ch.length && !(ex && ex.total)) {
-        h += '<p class="wp-empty">No topic has an answer on this device yet. Answer a few questions and the topics you miss show up here.</p>';
+        h += '<p class="wp-empty">No topic has an answer for this code yet. Answer a few questions and the topics you miss show up here.</p>';
       }
 
       var chWrong = ch.filter(function (r) { return r.wrong > 0; });
@@ -11955,10 +12039,10 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
       }
 
       h += '<p class="wp-note">' + (ex.total
-        ? ex.total + ' answers recorded since ' + esc(day(ex.since)) + ', ' + ex.ok + ' right (' + pct(ex.ok, ex.total) + '%). Answers given before that were never stored, so they are not in this figure.'
+        ? ex.total + ' answers recorded since ' + esc(day(ex.since)) + ', ' + ex.ok + ' right (' + pct(ex.ok, ex.total) + '%). ده عدد الإجابات اللي محفوظة على كودك؛ أي إجابة قبل ما الموقع يبدأ يسجّل مش محسوبة.'
         : (Object.keys(at).length
-          ? Object.keys(at).length + ' questions answered on this device, ' + Object.keys(wq).length + ' still marked wrong. The per-answer record starts with your next answer.'
-          : 'Nothing answered on this device yet.')) + '</p>';
+          ? Object.keys(at).length + ' answers on record for your code, ' + Object.keys(wq).length + ' still marked wrong. Every answer from now on is counted for your code.'
+          : 'Nothing answered for this code yet.')) + '</p>';
 
       var fcId = null;
       for (var i = 0; i < tp.length; i++) { if (fcTopic(tp[i].id)) { fcId = tp[i].id; break; } }
@@ -12979,7 +13063,7 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
    the question bank - and a paper or a room round in progress is never interrupted. */
 (function () {
   'use strict';
-  var BUILD = 'zms56-v44';
+  var BUILD = 'zms56-v45';
   var KEY = 'zms56.autotake';
   var busy = false, checking = false, btn = null;
 
@@ -14896,6 +14980,65 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
     hideSibs(a,sec);
   }
 
+
+  /* ---------------- one icon per chapter or topic ----------------
+     The app already carries the whole vocabulary as inline SVG (the weak-points
+     rows and the home section cards use it). This is one mapping, applied
+     wherever a chapter or topic is named as a row or a card, so the same chapter
+     always carries the same glyph. */
+  function iconKey(name){
+    var s=String(name||'').toLowerCase();
+    if(/cardio|heart|cardiac/.test(s)) return 'heart';
+    if(/chest|respir|pulm|bronch/.test(s)) return 'lungs';
+    if(/gastro|git\b|intestin|bowel/.test(s)) return 'apple';
+    if(/nutrition|feed|diet/.test(s)) return 'apple';
+    if(/hepato|liver/.test(s)) return 'drop';
+    if(/haem|hemat|blood/.test(s)) return 'drop';
+    if(/nephro|renal|kidney|dehyd|fluid|electro/.test(s)) return 'drop';
+    if(/infect|immun|microb|fever/.test(s)) return 'shield';
+    if(/endo|endocrin|metabol|growth|diabet/.test(s)) return 'target';
+    if(/neuro|brain|nerve|seizure/.test(s)) return 'brain';
+    if(/genetic|dna|inherit|chromosom/.test(s)) return 'dna';
+    if(/neonat|newborn|perinat/.test(s)) return 'users';
+    if(/department|ghamry|el ghamry/.test(s)) return 'build';
+    if(/revision|note/.test(s)) return 'book';
+    if(/question|mcq/.test(s)) return 'help';
+    return 'stack';
+  }
+  function tintFor(k){
+    return k==='heart'||k==='lungs'?1:k==='apple'||k==='users'?2:k==='brain'||k==='dna'?3:k==='drop'||k==='target'?0:1;
+  }
+  function tile(k){
+    var s=el('span','r36-ci t'+tintFor(k));
+    s.setAttribute('aria-hidden','true');
+    s.innerHTML=sv(k);
+    return s;
+  }
+  function decorate(){
+    /* chapter cards: icon, then the rest of the card in its own box */
+    [].forEach.call(app.querySelectorAll('.chapter-card'),function(c){
+      if(c.querySelector('.r36-ci')) return;
+      var h3=c.querySelector('h3');
+      var k=iconKey(h3?h3.textContent:'');
+      var body=el('div','r36-ccbody');
+      while(c.firstChild) body.appendChild(c.firstChild);
+      c.appendChild(tile(k));
+      c.appendChild(body);
+    });
+    /* source and review rows */
+    [].forEach.call(app.querySelectorAll('#app .rv-row'),function(r){
+      if(r.querySelector('.r36-ci')) return;
+      var b=r.querySelector('.rv-t b')||r.querySelector('.rv-t');
+      r.insertBefore(tile(iconKey(b?b.textContent:'')),r.firstChild);
+    });
+    /* category rows */
+    [].forEach.call(app.querySelectorAll('#app .cat'),function(c){
+      if(c.querySelector('.r36-ci')) return;
+      var n=c.querySelector('.cat-name')||c.querySelector('b');
+      c.insertBefore(tile(iconKey(n?n.textContent:'')),c.firstChild);
+    });
+  }
+
   function all(){
     try{brand()}catch(e){}
     try{tabbar()}catch(e){}
@@ -14913,6 +15056,7 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
     try{qyear()}catch(e){}
     try{clearNotFound(app)}catch(e){}
     try{todayPage()}catch(e){}
+    try{decorate()}catch(e){}
   }
   var busy=false;
   function sched(){ if(busy) return; busy=true; setTimeout(function(){ busy=false; all(); },40); }
