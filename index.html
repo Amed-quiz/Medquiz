@@ -1653,6 +1653,42 @@ html[data-theme="dark"] .r36-qyear{background:#16233a;border-color:#3d5a86;color
   white-space:nowrap;color:var(--muted)}
 html[data-theme="dark"] .entry-row.r36-cards .r36-num{color:#cfe0ff}
 
+/* ---------- the chapter list inside a section: same card language as home ---------- */
+.chapter-card{position:relative;display:block;width:100%;text-align:start;background:var(--card);border:1px solid var(--line);
+  border-radius:16px;box-shadow:var(--shadow);padding:14px 44px 14px 14px;margin:0 0 10px;cursor:pointer;
+  -webkit-tap-highlight-color:transparent}
+.chapter-card:active{transform:scale(.995)}
+.chapter-card .cc-num{display:inline-block;font-family:var(--sans);font-size:.58rem;font-weight:700;letter-spacing:.1em;
+  text-transform:uppercase;color:#1d5fc4;background:#eaf2fd;border:1px solid #b9cbe6;border-radius:999px;
+  padding:2px 8px;margin:0 0 7px}
+.chapter-card h3{font-family:var(--serif);font-size:1.04rem;line-height:1.25;color:var(--navy);margin:0 0 4px;font-weight:700}
+.chapter-card .cc-sub{display:block;font-family:var(--sans);font-size:.75rem;color:var(--muted);margin:0 0 10px}
+.chapter-card .cc-tags{display:flex;gap:6px;flex-wrap:wrap}
+.chapter-card .cc-tags .tag{font-family:var(--sans);font-size:.66rem;font-weight:700;color:var(--navy);
+  background:var(--pale);border:1px solid var(--line);border-radius:999px;padding:3px 10px}
+.chapter-card .cc-tags .tag.muted{color:var(--muted);background:transparent}
+.chapter-card::after{content:"";position:absolute;inset-inline-end:18px;top:50%;width:8px;height:8px;
+  border-inline-end:2px solid #9fb0c8;border-block-end:2px solid #9fb0c8;transform:translateY(-50%) rotate(-45deg)}
+html[data-theme="dark"] .chapter-card{background:#101a29}
+html[data-theme="dark"] .chapter-card h3{color:#e6eefb}
+html[data-theme="dark"] .chapter-card .cc-num{background:#16233a;border-color:#3d5a86;color:#9dc0f5}
+html[data-theme="dark"] .chapter-card .cc-tags .tag{background:#16233a;border-color:#33415a;color:#cfe0f7}
+
+/* ---------- Today ---------- */
+.r36-today{display:flex;flex-direction:column;gap:12px}
+.r36-today .r36-band h1{font-size:1.6rem}
+.r36-tcard{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:14px}
+.r36-tcard h3{font-family:var(--serif);font-size:.98rem;color:var(--navy);margin:0 0 8px;font-weight:700}
+.r36-trow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.r36-trow:first-of-type{border-top:0}
+.r36-trow b{font-family:var(--sans);font-size:.84rem;font-weight:650;color:var(--ink);min-width:0}
+.r36-trow span{font-family:var(--sans);font-size:.76rem;color:var(--muted);white-space:nowrap}
+.r36-trow .r36-tnum{font-family:var(--sans);font-size:1.05rem;font-weight:800;color:var(--navy)}
+.r36-tlink{display:block;text-align:center;font-family:var(--sans);font-size:.75rem;color:var(--muted);
+  text-decoration:underline;margin-top:2px}
+html[data-theme="dark"] .r36-tcard{background:#101a29}
+html[data-theme="dark"] .r36-tcard h3,html[data-theme="dark"] .r36-trow .r36-tnum{color:#cfe0f7}
+
 </style>
 </head>
 <body>
@@ -12921,7 +12957,7 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
    the question bank - and a paper or a room round in progress is never interrupted. */
 (function () {
   'use strict';
-  var BUILD = 'zms56-v42';
+  var BUILD = 'zms56-v43';
   var KEY = 'zms56.autotake';
   var busy = false, checking = false, btn = null;
 
@@ -13946,6 +13982,7 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
     shield:'<path d="M12 3 5 6v5.5c0 4.2 3 7.6 7 9.5 4-1.9 7-5.3 7-9.5V6z"/><path d="M9.5 12.2 11.4 14l3.4-3.6"/>',
     target:'<circle cx="12" cy="12" r="8.2"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/>',
     clock:'<circle cx="12" cy="12" r="8.4"/><path d="M12 7.6V12l3 1.8"/>',
+    calendar:'<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 9.5h17M8 3.5v3M16 3.5v3"/><path d="M8 13h3v3H8z"/>',
     stack:'<path d="M4 7h16M4 12h16M4 17h10"/>',
     chev:'<path d="m9 5 7 7-7 7"/>',
     arrow:'<path d="M19 12H5"/><path d="m11 6-6 6 6 6"/>',
@@ -14512,7 +14549,7 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
     var tabs=[
       ['#/','Home','stack'],
       ['#/end','Modules','layers'],
-      ['#/end/paed/questions','Question Bank','help'],
+      ['#/today','Today','calendar'],
       ['#/progress','Progress','target'],
       ['#/profile','Profile','users']
     ];
@@ -14753,6 +14790,89 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
     });
   }
 
+
+  /* ---------------- Today: only what is real ----------------
+     Today's lessons come from the End module payload, the wrong set from the
+     device store, and the flashcards row counts the lessons already studied.
+     No schedule is invented: there is no due state in the app, so none is shown. */
+  function todayPage(){
+    var h=(location.hash||'').replace(/^#\/?/,'');
+    var on=(h==='today');
+    var a=app, mine=a.querySelector('.r36-today');
+    if(!on){
+      if(mine) mine.remove();
+      [].forEach.call(a.children,function(c){ if(c.getAttribute('data-r36hid')==='1'){ c.style.display=''; c.removeAttribute('data-r36hid'); } });
+      return;
+    }
+    if(mine){ hideSibs(a,mine); return; }
+    var wrong=0;
+    try{ wrong=Object.keys(JSON.parse(localStorage.getItem('medquiz.wrong.v1')||'{}')||{}).length; }catch(e){}
+    var studied=0;
+    try{ var t=JSON.parse(localStorage.getItem('medquiz.endcheck.v1')||'{}')||{}; Object.keys(t).forEach(function(k){ if(t[k]) studied++; }); }catch(e){}
+    var rows=[];
+    try{
+      var em=window.MQ&&MQ.endmodule;
+      if(em&&em.topics&&em.topics.length){
+        var seen={};
+        em.topics.forEach(function(tp){
+          (em.items(tp.id)||[]).forEach(function(q){
+            if(rows.length>=3) return;
+            var id=q.subtopic_id; if(!id||seen[id]) return;
+            seen[id]=1; rows.push({n:String(id).replace(/-/g,' '),p:q.page_ref||''});
+          });
+        });
+      }
+    }catch(e){}
+    var sec=el('section','r36-today');
+    var band=el('section','r36-band');
+    band.appendChild(el('h1','','Today'));
+    band.appendChild(el('p','','',''));
+    band.lastChild.style.cssText='margin:6px 0 0;opacity:.85;font-family:var(--sans);font-size:.82rem';
+    band.lastChild.textContent='دروس النهارده، والأسئلة اللي محتاجة إعادة، والفلاش كاردز. حاجة واحدة تبدأ بيها.';
+    sec.appendChild(band);
+    var c1=el('div','r36-tcard');
+    c1.appendChild(el('h3','','دروس النهارده'));
+    if(rows.length){
+      rows.forEach(function(r){
+        var row=el('div','r36-trow');
+        row.appendChild(el('b','',r.n));
+        row.appendChild(el('span','',r.p));
+        c1.appendChild(row);
+      });
+    } else {
+      c1.appendChild(el('p','hint','افتح الاند موديول مرة واحدة وهتلاقي دروسك هنا.'));
+    }
+    sec.appendChild(c1);
+    var c2=el('div','r36-tcard');
+    var r2=el('div','r36-trow');
+    var b2=el('div','');
+    b2.appendChild(el('b','','أسئلة محتاجة إعادة'));
+    b2.appendChild(el('span','','من اللي غلطت فيه ولسه مستني'));
+    b2.lastChild.style.cssText='display:block;color:var(--muted);font-size:.76rem;margin-top:2px';
+    r2.appendChild(b2);
+    r2.appendChild(el('span','r36-tnum',String(wrong)));
+    c2.appendChild(r2);
+    sec.appendChild(c2);
+    var c3=el('div','r36-tcard');
+    var r3=el('div','r36-trow');
+    var b3=el('div','');
+    b3.appendChild(el('b','','فلاش كاردز'));
+    b3.appendChild(el('span','','من الدروس اللي درستها'));
+    b3.lastChild.style.cssText='display:block;color:var(--muted);font-size:.76rem;margin-top:2px';
+    r3.appendChild(b3);
+    r3.appendChild(el('span','r36-tnum',studied+' درس'));
+    c3.appendChild(r3);
+    sec.appendChild(c3);
+    var go=el('button','r36-b1','ابدأ النهارده');
+    go.type='button'; go.style.width='100%'; go.style.justifyContent='center';
+    go.addEventListener('click',function(){ location.hash='#/end/paed/questions'; });
+    sec.appendChild(go);
+    var lk=el('a','r36-tlink','أرقامي'); lk.setAttribute('href','#/progress');
+    sec.appendChild(lk);
+    a.appendChild(sec);
+    hideSibs(a,sec);
+  }
+
   function all(){
     try{brand()}catch(e){}
     try{tabbar()}catch(e){}
@@ -14769,6 +14889,7 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
     try{plan()}catch(e){}
     try{qyear()}catch(e){}
     try{clearNotFound(app)}catch(e){}
+    try{todayPage()}catch(e){}
   }
   var busy=false;
   function sched(){ if(busy) return; busy=true; setTimeout(function(){ busy=false; all(); },40); }
