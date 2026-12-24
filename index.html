@@ -1953,6 +1953,16 @@ body[data-r36r="admin"] #app .empty{background:var(--r36-card);border:1px dashed
 #app .mq-mm{background:transparent}
 #app .mq-mm .mq-mm-scroll{background:transparent}
 
+/* ---- the telegram row: one low-emphasis row on Today, Progress and Profile ---- */
+a.r36-tgrow{text-decoration:none;color:inherit}
+a.r36-tcard.r36-tgrow{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:14px 16px;color:var(--muted)}
+a.r36-tcard.r36-tgrow .r36-tgl{display:flex;align-items:center;gap:9px;font-size:.86rem;font-weight:600;color:var(--ink)}
+a.r36-prow.r36-tgrow{display:flex;align-items:center;justify-content:space-between;gap:10px;text-decoration:none}
+a.r36-prow.r36-tgrow .r36-pk{display:flex;align-items:center;gap:8px}
+.r36-tgchev{display:inline-flex;color:var(--muted);opacity:.75}
+.r36-tgchev svg{width:16px;height:16px}
+
 </style>
 </head>
 <body>
@@ -7115,6 +7125,161 @@ MQ.boot();
       try { MQ.render(); } catch (e) { if (window.console) console.error(e); }
     }
   })();
+})();
+
+/* ---- telegram channel card -------------------------------------------------
+   One card, once per device, from the second visit on. The visit flag is the
+   one the site already keeps for its own counters (mq.count.v1.visit): it is
+   written during the first visit, so finding it already set means this load is
+   at least the second visit. No second counter is added anywhere.
+   It appears on the second and third visit, two showings per device, then it
+   stops for good; dismissing it stops it at once. CHANNEL_URL is the only line
+   to edit. While it is a placeholder the join button is not drawn and the card
+   reads as a plain notice.                                                  */
+(function () {
+  'use strict';
+  var CHANNEL_URL = 'https://t.me/MedQuiz0';   /* <- edit this one line */
+  var LS_SEEN = 'medquiz.telegram.card.v1';        /* dismissal, reset on its own */
+  var LS_SHOWN = 'medquiz.telegram.card.shown.v1'; /* how many times it has appeared */
+  var MAX_SHOWS = 2;                               /* second and third visit */
+  var VISIT = 'mq.count.v1.visit';
+
+  var hasLink = /^https?:\/\//i.test(CHANNEL_URL);
+  window.MQ_TG_URL = hasLink ? CHANNEL_URL : '';   /* one place for the three rows too */
+
+  var visited = false, seen = false, shows = 0;
+  try { visited = localStorage.getItem(VISIT) === '1'; } catch (e) { return; }
+  try { seen = localStorage.getItem(LS_SEEN) === '1'; } catch (e) {}
+  try { shows = parseInt(localStorage.getItem(LS_SHOWN), 10) || 0; } catch (e) {}
+  if (!visited || seen || shows >= MAX_SHOWS) return;   /* first visit, dismissed, or used up */
+  var shown = false, tries = 0, timer = null;
+
+  function mark() { try { localStorage.setItem(LS_SEEN, '1'); } catch (e) {} }
+  function countShow() {
+    try { localStorage.setItem(LS_SHOWN, String(Math.min(MAX_SHOWS, shows + 1))); } catch (e) {}
+  }
+  function route() { try { return (window.MQ && MQ.state && MQ.state.route) || []; } catch (e) { return []; } }
+  function onScreen(el) {
+    if (!el) return false;
+    var r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  }
+  function busy() {
+    /* only something the student can actually see blocks the card */
+    if (onScreen(document.querySelector('.mq-ann')) || onScreen(document.getElementById('mqCodeBox'))) return true;
+    var ds = document.querySelectorAll('[role="dialog"]'), i;
+    for (i = 0; i < ds.length; i++) if (onScreen(ds[i])) return true;
+    var r = route();
+    if (r[0] === 'module' || r[0] === 'final' || r[0] === 'roomtest' || r[0] === 'endtest') return true;
+    return false;
+  }
+  function atHome() { var r = route(); return !r.length || r[0] === 'home' || r[0] === 'start'; }
+
+  function css() {
+    if (document.getElementById('mqTgCss')) return;
+    var st = document.createElement('style');
+    st.id = 'mqTgCss';
+    st.textContent = [
+      '#mqTg{position:relative;background:linear-gradient(160deg,#12295a,#0b1a38);color:#fff;',
+      'border:1px solid #1d3career;border-radius:20px;padding:18px 16px 16px;margin:14px 0 34px;',
+      'box-shadow:0 10px 24px rgba(15,36,77,.18);text-align:right}',
+      '#mqTg h2{margin:0 0 6px;font-size:1.02rem;line-height:1.5;font-weight:800;color:#fff;padding-left:26px}',
+      '#mqTg p{margin:0 0 14px;font-size:.86rem;line-height:1.65;color:#c8d6ec}',
+      '#mqTg .mq-tg-btns{display:flex;flex-direction:column;gap:8px}',
+      '#mqTg a.mq-tg-go,#mqTg button.mq-tg-go{display:flex;align-items:center;justify-content:center;gap:8px;',
+      'min-height:46px;border-radius:13px;background:#fff;color:#0f244d;font-weight:800;font-size:.93rem;',
+      'text-decoration:none;border:1px solid #fff}',
+      '#mqTg button.mq-tg-no{min-height:42px;border-radius:13px;background:transparent;color:#c8d6ec;',
+      'border:1px solid rgba(200,214,236,.35);font-weight:700;font-size:.86rem;cursor:pointer}',
+      '#mqTg .mq-tg-x{position:absolute;top:10px;left:10px;width:30px;height:30px;border-radius:999px;',
+      'border:0;background:rgba(255,255,255,.12);color:#fff;font-size:1.05rem;line-height:1;cursor:pointer}',
+      '#mqTg .mq-tg-x:hover{background:rgba(255,255,255,.2)}'
+    ].join('');
+    document.head.appendChild(st);
+  }
+
+  function build() {
+    css();
+    var wrap = document.createElement('section');
+    wrap.id = 'mqTg';
+    wrap.setAttribute('dir', 'rtl');
+    wrap.setAttribute('aria-label', 'قناة التلجرام');
+
+    var x = document.createElement('button');
+    x.type = 'button'; x.className = 'mq-tg-x'; x.innerHTML = '&times;';
+    x.setAttribute('aria-label', 'إغلاق');
+
+    var h = document.createElement('h2');
+    h.textContent = 'انضم لقناة التلجرام لمتابعة التحديثات';
+
+    var p = document.createElement('p');
+    p.textContent = 'كل جديد في البنك، والأسئلة اللي بتتضاف، وأي تعديل في الموقع، بينزل على القناة الأول.';
+
+    var btns = document.createElement('div');
+    btns.className = 'mq-tg-btns';
+
+    if (hasLink) {
+      var go = document.createElement('a');
+      go.className = 'mq-tg-go';
+      go.href = CHANNEL_URL;
+      go.target = '_blank';
+      go.rel = 'noopener noreferrer';
+      go.textContent = 'انضم للقناة';
+      btns.appendChild(go);
+    }
+
+    var no = document.createElement('button');
+    no.type = 'button'; no.className = 'mq-tg-no'; no.textContent = 'مش دلوقتي';
+    btns.appendChild(no);
+
+    wrap.appendChild(x); wrap.appendChild(h); wrap.appendChild(p); wrap.appendChild(btns);
+
+    function close() {
+      mark();
+      shown = false;
+      if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
+    }
+    x.addEventListener('click', function (e) { e.preventDefault(); close(); });
+    no.addEventListener('click', function (e) { e.preventDefault(); close(); });
+    if (hasLink) wrap.querySelector('a.mq-tg-go').addEventListener('click', function () { mark(); });
+    return wrap;
+  }
+
+  function place() {
+    var app = document.getElementById('app');
+    if (!app || !app.children.length) return false;
+    if (!atHome()) return false;
+    if (busy()) return false;
+    if (document.getElementById('mqTg')) return true;
+    var node = build();
+    /* after the counters row, which is drawn to overlap the hero's bottom edge:
+       putting the card between the two would have the counters sit on top of it */
+    /* straight under the counters row. That row is drawn with a negative top
+       margin so it sits on the hero's bottom edge; anything placed between the
+       two would be covered by it. Insert next to the row itself, in whatever
+       container the layer drew it in. */
+    var stats = app.querySelector('.r36-hstats, .r36-stats') || document.querySelector('.r36-hstats, .r36-stats');
+    if (stats && stats.parentNode) stats.parentNode.insertBefore(node, stats.nextSibling);
+    else {
+      var hero = app.querySelector('.hero');
+      if (hero && hero.parentNode === app) app.insertBefore(node, hero.nextSibling);
+      else app.insertBefore(node, app.firstChild);
+    }
+    countShow();                               /* second and third visit only */
+    shown = true;
+    return true;
+  }
+
+  function tick() {
+    if (shown) { if (timer) clearInterval(timer); return; }
+    tries++;
+    try { if (place()) { if (timer) clearInterval(timer); return; } } catch (e) {}
+    if (tries > 120) { if (timer) clearInterval(timer); }
+  }
+
+  timer = setInterval(tick, 400);
+  setTimeout(tick, 1200);
+  window.addEventListener('hashchange', function () { if (!shown) setTimeout(tick, 300); });
 })();
 
 /* MedQuiz — site stats for the owner only. Two counters, no personal data. */
@@ -13274,7 +13439,7 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
    the question bank - and a paper or a room round in progress is never interrupted. */
 (function () {
   'use strict';
-  var BUILD = 'zms56-v50';
+  var BUILD = 'zms56-v52';
   var KEY = 'zms56.autotake';
   var busy = false, checking = false, btn = null;
 
@@ -14892,6 +15057,27 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
       if(c.style.display!=='none'){ c.setAttribute('data-r36hid','1'); c.style.display='none'; }
     });
   }
+
+  /* ---------------- the telegram row, three screens ----------------
+     One row, the same constant as the card (window.MQ_TG_URL). While that is
+     still the placeholder there is no url and no row is drawn anywhere. */
+  function tgUrl(){ var u=window.MQ_TG_URL||''; return /^https?:\/\//i.test(u)?u:''; }
+  function tgGlyph(){
+    return '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false" style="vertical-align:-3px">' +
+      '<path fill="currentColor" d="M21.9 4.3 2.9 11.6c-1 .4-1 1.8.1 2.1l4.6 1.4 1.7 5.3c.3.9 1.4 1.1 2 .4l2.5-2.5 4.6 3.4c.8.6 1.9.1 2.1-.8l3-14.6c.2-1-.8-1.8-1.6-1.4z"/></svg>';
+  }
+  function tgRow(kind){
+    var u=tgUrl(); if(!u) return null;
+    var r=el(kind==='p'?'a':'a', kind==='p'?'r36-prow r36-tgrow':'r36-tcard r36-tgrow');
+    r.setAttribute('href',u); r.setAttribute('target','_blank'); r.setAttribute('rel','noopener noreferrer');
+    var k=el('span',kind==='p'?'r36-pk':'r36-tgl');
+    k.innerHTML=tgGlyph();
+    k.appendChild(document.createTextNode(' تابع قناة التلجرام'));
+    r.appendChild(k);
+    r.appendChild(el('span',kind==='p'?'r36-tgchev':'r36-tgchev',sv('chev')));
+    return r;
+  }
+
   function profile(){
     var on=(location.hash||'')==='#/profile';
     var a=app, mine=a.querySelector('.r36-prof');
@@ -14939,6 +15125,7 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
     var pb=el('button','r36-pbtn','Open progress'); pb.type='button';
     pb.addEventListener('click',function(){ location.hash='#/progress'; });
     r6.appendChild(pb); c3.appendChild(r6);
+    if(!c3.querySelector('.r36-tgrow')){ var tgp=tgRow('p'); if(tgp) c3.appendChild(tgp); }
     sec.appendChild(c3);
     /* real totals, no filler */
     try{
@@ -15182,6 +15369,7 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
     sec.appendChild(go);
     var lk=el('a','r36-tlink','أرقامي'); lk.setAttribute('href','#/progress');
     sec.appendChild(lk);
+    if(!sec.querySelector('.r36-tgrow')){ var tgt=tgRow('t'); if(tgt) sec.appendChild(tgt); }
     a.appendChild(sec);
     hideSibs(a,sec);
   }
