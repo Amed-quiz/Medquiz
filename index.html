@@ -6,6 +6,7 @@
 <meta name="robots" content="noindex">
 <title>ZMS 56 — الموقع اتنقل</title>
 <meta name="theme-color" content="#0f244d">
+<noscript><meta http-equiv="refresh" content="2;url=https://zms56.pages.dev"></noscript>
 <style>
   :root{
     --navy:#0f244d; --deep:#0b1a38; --ink:#12233f; --muted:#5f7291;
@@ -40,7 +41,15 @@
   .ico svg{width:27px;height:27px;fill:none;stroke:#1b4c93;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 
   h1{margin:0 0 8px; font-size:1.28rem; line-height:1.3; color:var(--navy); letter-spacing:-.01em}
-  p.lead{margin:0 auto 16px; max-width:30ch; font-size:.9rem; line-height:1.65; color:var(--muted)}
+  p.lead{margin:0 auto 6px; max-width:30ch; font-size:.9rem; line-height:1.65; color:var(--muted)}
+  p.sub{margin:0 auto 16px; max-width:32ch; font-size:.76rem; line-height:1.6; color:#8593ab}
+  p.sub:empty{display:none; margin:0}
+
+  .track{height:3px; border-radius:99px; background:#e6edf8; overflow:hidden; margin:0 0 16px}
+  .track i{display:block; height:100%; width:100%; border-radius:99px;
+    background:linear-gradient(90deg,#1b4c93,#0f244d); transform:scaleX(0); transform-origin:right;
+    animation:fill 1.5s linear forwards}
+  @keyframes fill{to{transform:scaleX(1)}}
 
   .addr{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; direction:ltr; unicode-bidi:isolate;
     font-size:.95rem; font-weight:700; color:var(--navy); background:#eef3fb; border:1px dashed #b9cbe6;
@@ -80,7 +89,9 @@
         <svg viewBox="0 0 24 24"><path d="M12 21.5s6.8-6.3 6.8-11a6.8 6.8 0 1 0-13.6 0c0 4.7 6.8 11 6.8 11z"/><circle cx="12" cy="10.2" r="2.5"/></svg>
       </div>
       <h1>الموقع اتنقل</h1>
-      <p class="lead">بقى على العنوان الجديد ده. افتحه من هنا، أو انسخه واحفظه عندك.</p>
+      <p class="lead" id="lead">بنوديك على الموقع الجديد دلوقتي…</p>
+      <p class="sub" id="sub">لو مافتحش لوحده، افتحه من الزرار.</p>
+      <div class="track" id="track" aria-hidden="true"><i></i></div>
 
       <div class="addr" id="addr" dir="ltr">https://zms56.pages.dev</div>
 
@@ -104,11 +115,32 @@
 (function () {
   'use strict';
   var URL_NEW = 'https://zms56.pages.dev';
+  var WAIT_MS = 1500;           /* long enough not to flash, short enough not to stall */
+  var NOTICE = 'بقى على العنوان الجديد ده. افتحه من هنا، أو انسخه واحفظه عندك.';
+
   var btn = document.getElementById('copy');
   var label = document.getElementById('copyLabel');
   var note = document.getElementById('note');
   var addr = document.getElementById('addr');
+  var lead = document.getElementById('lead');
+  var sub = document.getElementById('sub');
+  var track = document.getElementById('track');
   var timer = null;
+
+  /* the redirect: replace(), so Back does not land here and bounce again */
+  var go = setTimeout(function () {
+    try { window.location.replace(URL_NEW); }
+    catch (e) { window.location.href = URL_NEW; }
+  }, WAIT_MS);
+
+  /* a tap on copy means they want the address, not the jump: stop the redirect
+     and put the card back to the plain notice */
+  function cancelRedirect() {
+    clearTimeout(go);
+    lead.textContent = NOTICE;
+    sub.textContent = '';
+    track.style.display = 'none';
+  }
 
   function say(msg, warn) {
     note.textContent = msg;
@@ -156,6 +188,7 @@
   }
 
   btn.addEventListener('click', function () {
+    cancelRedirect();
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(URL_NEW).then(done, function () {
         if (legacyCopy()) return done();
