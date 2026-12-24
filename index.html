@@ -1075,6 +1075,7 @@ html[data-theme="dark"] .wp-hy{background:#16233a;border-color:#3d5a86;color:#9d
 
 </style>
 <style id="mq-r36b-css">
+
 /* v36 restyle 2 — structure borrowed, palette/type ours */
 :root{
   --r36-t1:#e8f0fd; --r36-i1:#1b4c93;
@@ -1962,6 +1963,19 @@ a.r36-prow.r36-tgrow{display:flex;align-items:center;justify-content:space-betwe
 a.r36-prow.r36-tgrow .r36-pk{display:flex;align-items:center;gap:8px}
 .r36-tgchev{display:inline-flex;color:var(--muted);opacity:.75}
 .r36-tgchev svg{width:16px;height:16px}
+
+/* ---- the floating telegram button, clear of the bottom tab bar ----
+   It used to sit 12px from the bottom edge, which is inside the tab bar's band
+   (the bar is drawn above it), so nobody ever saw it. It now clears the bar by
+   12px, and the home screen keeps enough room under its last card that the
+   button never sits on top of it. --mq-fab-b is the bar's height, measured. */
+.tg-fab{bottom:calc(var(--mq-fab-b, 58px) + 12px + env(safe-area-inset-bottom, 0px)) !important}
+body.mq-fab-on #app{padding-bottom:calc(var(--mq-fab-b, 58px) + 96px)}
+
+/* the wrong-questions card is tappable; the card itself is unchanged, this only
+   gives the press some feedback and hides the browser's tap flash */
+.r36-today .r36-tcard.r36-tap{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.r36-today .r36-tcard.r36-tap:active{opacity:.86}
 
 </style>
 </head>
@@ -13439,7 +13453,7 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
    the question bank - and a paper or a room round in progress is never interrupted. */
 (function () {
   'use strict';
-  var BUILD = 'zms56-v52';
+  var BUILD = 'zms56-v55';
   var KEY = 'zms56.autotake';
   var busy = false, checking = false, btn = null;
 
@@ -14441,6 +14455,7 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
 
 </script>
 <script id="mq-r36b-js">
+
 (function(){
   var app=document.getElementById('app')||document.body;
   function R(){ var h=(location.hash||'').replace(/^#\/?/,''); return h?h.split('/'):[]; }
@@ -15295,6 +15310,16 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
      Today's lessons come from the End module payload, the wrong set from the
      device store, and the flashcards row counts the lessons already studied.
      No schedule is invented: there is no due state in the app, so none is shown. */
+  /* Today's wrong-questions card opens the run the app already has: the same
+     data-sact="quizwrong" action the progress screen uses, so the questions, the
+     screen and the way an answer clears the count are all the existing ones. */
+  function startWrongRun(){
+    try {
+      var b=document.createElement('button');
+      b.type='button'; b.setAttribute('data-sact','quizwrong'); b.style.display='none';
+      document.body.appendChild(b); b.click(); document.body.removeChild(b);
+    } catch (e) {}
+  }
   function todayPage(){
     var h=(location.hash||'').replace(/^#\/?/,'');
     var on=(h==='today');
@@ -15306,7 +15331,10 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
     }
     if(mine){ hideSibs(a,mine); return; }
     var wrong=0;
-    try{ wrong=Object.keys(JSON.parse(localStorage.getItem('medquiz.wrong.v1')||'{}')||{}).length; }catch(e){}
+    /* the same set the app's own wrong-questions run uses: answered, and not right.
+       Counting the spaced-repetition queue here would show a number the run does
+       not clear, so the card and the run read one store (medquiz.me.v1 .ans). */
+    try{ var ans=answerStore(); Object.keys(ans||{}).forEach(function(id){ if(!ans[id]) wrong++; }); }catch(e){}
     var studied=0;
     try{ var t=JSON.parse(localStorage.getItem('medquiz.endcheck.v1')||'{}')||{}; Object.keys(t).forEach(function(k){ if(t[k]) studied++; }); }catch(e){}
     var rows=[];
@@ -15346,12 +15374,23 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
     var c2=el('div','r36-tcard');
     var r2=el('div','r36-trow');
     var b2=el('div','');
-    b2.appendChild(el('b','','أسئلة محتاجة إعادة'));
-    b2.appendChild(el('span','','من اللي غلطت فيه ولسه مستني'));
+    b2.appendChild(el('b','',wrong?'أسئلة محتاجة إعادة':'مفيش أسئلة محتاجة إعادة'));
+    b2.appendChild(el('span','',wrong?'من اللي غلطت فيه ولسه مستني':'تمام، مفيش حاجة ناقصة'));
     b2.lastChild.style.cssText='display:block;color:var(--muted);font-size:.76rem;margin-top:2px';
     r2.appendChild(b2);
     r2.appendChild(el('span','r36-tnum',String(wrong)));
     c2.appendChild(r2);
+    /* tappable without changing the card: same element, same classes, same look;
+       only a press state and the role are added, and only when there is a run to open */
+    if(wrong){
+      c2.classList.add('r36-tap');
+      c2.setAttribute('role','button');
+      c2.tabIndex=0;
+      c2.addEventListener('click',function(){ startWrongRun(); });
+      c2.addEventListener('keydown',function(ev){
+        if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); startWrongRun(); }
+      });
+    }
     sec.appendChild(c2);
     var c3=el('div','r36-tcard');
     var r3=el('div','r36-trow');
@@ -15746,6 +15785,29 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
   setTimeout(all,80);
   setTimeout(all,600);
 })();
+
+/* ---- keep the floating telegram button above the tab bar ----
+   The bar's height is the one thing the stylesheet cannot know, so it is
+   measured here and published as --mq-fab-b. The body class tells the home
+   screen to leave room under its last card while the button is on screen. */
+(function () {
+  function place() {
+    try {
+      var nav = document.querySelector('.r36-tabbar');
+      var h = nav ? Math.round(nav.getBoundingClientRect().height) : 58;
+      if (!h) h = 58;
+      document.documentElement.style.setProperty('--mq-fab-b', h + 'px');
+      var fab = document.querySelector('.tg-fab');
+      var on = !!(fab && !fab.hidden && getComputedStyle(fab).display !== 'none');
+      document.body.classList.toggle('mq-fab-on', on);
+    } catch (e) {}
+  }
+  place();
+  setTimeout(place, 500); setTimeout(place, 1500); setTimeout(place, 3000);
+  window.addEventListener('resize', place);
+  window.addEventListener('hashchange', function () { setTimeout(place, 250); });
+})();
+
 
 </script>
 </body>
