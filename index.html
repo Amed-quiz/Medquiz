@@ -10691,6 +10691,31 @@ html[data-theme="dark"] .mq-pl-final .mq-pl-head{background:#2c2614}
 </script>
 
 <style>
+/* ---- Your Weak Points: the mockup shape, same numbers underneath ---- */
+.mq-wp{margin:0 0 8px}
+.mq-wp .wp-title{font-family:var(--sans);font-size:clamp(1.75rem,6.4vw,2.3rem);font-weight:800;letter-spacing:-.015em;line-height:1.1;color:var(--ink);margin:2px 0 6px}
+.mq-wp .wp-sub{font-family:var(--sans);font-size:.95rem;color:var(--muted);margin:0 0 22px}
+.mq-wp .wp-list{border-top:1px solid var(--line)}
+.mq-wp .wp-row{display:flex;align-items:center;gap:11px;padding:15px 2px;border-bottom:1px solid var(--line);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.mq-wp .wp-row:active{background:var(--pale)}
+.mq-wp .wp-dot{flex:0 0 auto;width:9px;height:9px;border-radius:50%;background:var(--muted);opacity:.4}
+.mq-wp .wp-dot.r{background:#d92d20;opacity:1}
+.mq-wp .wp-dot.a{background:#f79009;opacity:1}
+.mq-wp .wp-name{font-family:var(--sans);font-size:1rem;font-weight:600;color:var(--ink);line-height:1.25;min-width:0}
+.mq-wp .wp-frac{font-family:var(--sans);font-size:.92rem;color:var(--muted);flex:0 0 auto}
+.mq-wp .wp-sp{flex:1 1 auto}
+.mq-wp .wp-fix{font-family:var(--sans);font-size:.86rem;font-weight:600;color:var(--ink);border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 16px;flex:0 0 auto}
+.mq-wp .wp-chev{color:var(--muted);flex:0 0 auto}
+.mq-wp .wp-h2{font-family:var(--sans);font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:26px 0 0}
+.mq-wp .wp-note{font-family:var(--sans);font-size:.76rem;color:var(--muted);line-height:1.55;margin:18px 0 0}
+.mq-wp .wp-empty{font-family:var(--sans);font-size:.86rem;color:var(--muted);line-height:1.6;margin:0;padding:14px 0}
+.mq-wp .wp-more{display:inline-flex;align-items:center;gap:8px;margin:22px 0 4px;font-family:var(--sans);font-size:.9rem;font-weight:600;color:var(--ink);background:var(--pale);border:1px solid var(--line);border-radius:999px;padding:11px 20px;cursor:pointer;box-shadow:0 1px 2px rgba(15,36,77,.04)}
+.mq-wp .wp-more:active{background:var(--line)}
+@media (max-width:420px){.mq-wp .wp-row{padding:14px 0}.mq-wp .wp-name{font-size:.95rem}.mq-wp .wp-fix{padding:6px 14px}}
+/* the plan tabs sit right above this page and had no dark variant: light grey bar, white active pill */
+html[data-theme="dark"] .mp-tabs{background:#182236}
+html[data-theme="dark"] .mp-tab{color:#a9b6cc}
+html[data-theme="dark"] .mp-tab.on{background:#0f1626;color:#e8eef8;box-shadow:none}
 /* ---- End module performance page (additive, End module only) ---- */
 .mq-st{margin:0 0 8px}
 .mq-st-note{font-family:var(--sans);font-size:.76rem;color:var(--muted);line-height:1.5;margin:0 0 14px}
@@ -11055,56 +11080,61 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
     function render() {
       var ch = chapterRows(), tp = topicRows(), ex = exactRows();
       var at = attempted(), wq = wrongQueue();
-      var h = MQ.crumbs([{ label: 'Paediatric', go: '#/end/paed' }, { label: 'Performance' }]);
-      h += '<div class="mq-st">';
-      h += '<h1>Performance</h1>';
-      h += '<p class="hint" style="margin-top:-6px;margin-bottom:12px">Two layers, kept apart on purpose. The first is what this browser stored before today: the wrong queue and the questions you have answered. The second is the exact per-answer record, which starts now.</p>';
 
-      h += '<p class="mq-st-note"><b>Questions still marked wrong, out of the questions answered.</b> This is not an accuracy rate: a question answered wrong and then right twice leaves the wrong queue, so the count falls without a new answer being recorded. ' +
-        (Object.keys(at).length
-          ? Object.keys(at).length + ' questions answered and ' + Object.keys(wq).length + ' still in the wrong queue on this device.'
-          : 'Nothing has been answered on this device yet.') + '</p>';
+      /* the topics with something still wrong are the ones that count in the line under
+         the title; the rest stay listed, quietly, so the list is the whole picture */
+      var rank = 0;
+      var dots = {};
+      tp.forEach(function (r) { if (r.wrong > 0) { dots[r.id] = rank === 0 ? 'r' : (rank === 1 ? 'a' : 'm'); rank++; } });
+      var nFix = rank;
 
-      h += '<section class="mq-st-card"><div class="mq-st-head"><b>Weakest chapters</b><span class="k">wrong / answered</span></div>';
-      if (ch.length) {
-        ch.slice(0, 8).forEach(function (r) { h += rowHTML(r.name, r.wrong + ' of ' + r.at, pct(r.wrong, r.at), 'wrong', '', { key: 'c:' + r.id }); });
-        h += '<div class="mq-st-tap">Tap a row to retest its questions as a timed paper.</div>';
-      } else {
-        h += '<div class="mq-st-empty">No chapter can be scored yet: answer a few questions and they appear here.</div>';
+      function row(key, name, right, total, dot) {
+        return '<div class="wp-row" data-stq="' + esc(key) + '" role="button" tabindex="0" aria-label="' + esc('Fix ' + name) + '">' +
+          '<span class="wp-dot ' + (dot || 'm') + '" aria-hidden="true"></span>' +
+          '<span class="wp-name">' + esc(name) + '</span>' +
+          '<span class="wp-frac">' + right + '/' + total + '</span>' +
+          '<span class="wp-sp"></span>' +
+          '<span class="wp-fix">Fix</span>' +
+          '<svg class="wp-chev" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">' +
+            '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M9 6l6 6-6 6"/>' +
+          '</svg></div>';
       }
-      h += '</section>';
 
-      h += '<section class="mq-st-card"><div class="mq-st-head"><b>Topics you keep getting wrong</b><span class="k">wrong / answered</span></div>';
+      var h = '<div class="mq-wp">';
+      h += '<h1 class="wp-title">Your Weak Points</h1>';
+      h += '<p class="wp-sub">' + (nFix
+        ? nFix + (nFix === 1 ? ' topic to fix' : ' topics to fix')
+        : 'Nothing to fix right now') + '</p>';
+
       if (tp.length) {
-        var anyFc = false;
+        h += '<div class="wp-list">';
         tp.forEach(function (r) {
-          var f = fcTopic(r.id);
-          if (f) anyFc = true;
-          h += rowHTML(r.name, r.wrong + ' of ' + r.at, pct(r.wrong, r.at), 'wrong', '', { key: 't:' + r.id, fc: f });
+          h += row('t:' + r.id, r.name, Math.max(0, r.at - r.wrong), r.at, dots[r.id]);
         });
-        h += '<div class="mq-st-tap">Tap a row to retest its questions as a timed paper.' + (anyFc ? " Cards opens that topic's flashcards." : '') + '</div>';
+        h += '</div>';
       } else {
-        h += '<div class="mq-st-empty">No End module topic has answers yet.</div>';
+        h += '<p class="wp-empty">No topic has an answer on this device yet. Answer a few questions and the topics you miss show up here.</p>';
       }
-      h += '</section>';
 
-      h += '<section class="mq-st-card"><div class="mq-st-head"><b>Exact accuracy, from the per-answer record</b><span class="k">right / answered</span></div>';
-      if (ex.total) {
-        h += '<div class="mq-st-empty">' + ex.total + ' answers recorded since ' + esc(day(ex.since)) + ', ' + ex.ok + ' right (' + pct(ex.ok, ex.total) + '%). Answers given before that were never stored, so they are not in this figure.</div>';
-        ex.chapters.slice(0, 6).forEach(function (r) { h += rowHTML(r.name, r.ok + ' of ' + r.n, pct(r.ok, r.n), 'right', 'exact'); });
-        if (ex.topics.length) {
-          h += '<div class="mq-st-head" style="border-top:1px solid var(--line)"><b>By topic</b><span class="k">right / answered</span></div>';
-          ex.topics.forEach(function (r) {
-            var t = (MQ.endmodule.topics || []).filter(function (x) { return x.id === r.id; })[0];
-            h += rowHTML(t ? t.name : r.id, r.ok + ' of ' + r.n, pct(r.ok, r.n), 'right', 'exact');
-          });
-        }
-      } else {
-        h += '<div class="mq-st-empty">Nothing recorded yet. Every answer you give from now on is stored here, and this block fills up as you go.</div>';
+      var chWrong = ch.filter(function (r) { return r.wrong > 0; });
+      if (chWrong.length) {
+        h += '<h2 class="wp-h2">Chapters</h2>';
+        h += '<div class="wp-list">';
+        chWrong.slice(0, 8).forEach(function (r) {
+          h += row('c:' + r.id, r.name, Math.max(0, r.at - r.wrong), r.at, 'm');
+        });
+        h += '</div>';
       }
-      h += '</section>';
 
-      h += '<div class="btn-row" style="margin-top:6px"><button class="btn btn-outline" data-go="#/end/paed">Back</button></div>';
+      h += '<p class="wp-note">' + (ex.total
+        ? ex.total + ' answers recorded since ' + esc(day(ex.since)) + ', ' + ex.ok + ' right (' + pct(ex.ok, ex.total) + '%). Answers given before that were never stored, so they are not in this figure.'
+        : (Object.keys(at).length
+          ? Object.keys(at).length + ' questions answered on this device, ' + Object.keys(wq).length + ' still marked wrong. The per-answer record starts with your next answer.'
+          : 'Nothing answered on this device yet.')) + '</p>';
+
+      var fcId = null;
+      for (var i = 0; i < tp.length; i++) { if (fcTopic(tp[i].id)) { fcId = tp[i].id; break; } }
+      h += '<button type="button" class="wp-more" data-stfc="' + esc(fcId || '') + '">Review Flashcards</button>';
       h += '</div>';
       return h;
     }
@@ -12033,7 +12063,7 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
    the question bank - and a paper or a room round in progress is never interrupted. */
 (function () {
   'use strict';
-  var BUILD = 'zms56-v32';
+  var BUILD = 'zms56-v33';
   var KEY = 'zms56.autotake';
   var busy = false, checking = false, btn = null;
 
