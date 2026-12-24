@@ -8611,7 +8611,7 @@ MQ.boot();
     h += '<button class="entry" data-eact="poster">' +
       '<span class="en-t">' + esc(window.MQ_POSTER.label || 'Posters') + '</span>' +
       '<span class="en-d">His own posters, one page per topic. Open one and read it at your own pace.</span>' +
-      '<span class="en-c">' + (window.MQ_POSTER.open ? '34 posters · open' : 'Not attached yet') + '</span></button>';
+      '<span class="en-c">' + (window.MQ_POSTER.open ? '43 posters · open' : 'Not attached yet') + '</span></button>';
     h += '<button class="entry" data-friends="1">' +
       '<span class="en-t">Study with friends</span>' +
       '<span class="en-d">A room with a code, a shared clock and a chat. Up to five seats, nobody has to give a name.</span>' +
@@ -9473,6 +9473,10 @@ MQ.boot();
   /* which bank subtopic opens which poster. Only pairs where the poster is
      that topic are listed; anything not listed gets no button at all. */
   var SUB = {
+    'p2-cardiac-chd': 'p36',
+    'p2-cardiac-rheumatic': 'p35',
+    'p2-cardiac-acquired': 'p39',
+    'p2-cardiac-ie': 'p40',
     'p1-feeding-breast': 'p18',
     'p1-feeding-artificial': 'p26',
     'p1-feeding-weaning': 'p27',
@@ -9488,6 +9492,8 @@ MQ.boot();
     'p2-resp-noisy': 'p32',
     'p2-resp-tb': 'p34',
     'p2-renal-agn': 'p06',
+    'p2-renal-nephrotic': 'p41',
+    'p2-endo-gh': 'p42',
     'p2-endo-hypothyroid': 'p07',
     'p2-endo-t1dm': 'p08',
     'p2-neuro-convulsions': 'p10',
@@ -9497,7 +9503,7 @@ MQ.boot();
   var CHAP = {
     'p1-growth': 1, 'p1-feeding': 1, 'p1-nutrition': 1, 'p1-diarrhea': 1,
     'p1-genetics': 1, 'p1-neonatology': 1,
-    'p2-heme-onc': 1, 'p2-resp': 1, 'p2-renal': 1, 'p2-endo': 1, 'p2-neuro': 1
+    'p2-heme-onc': 1, 'p2-resp': 1, 'p2-cardiac': 1, 'p2-nephrology': 1, 'p2-endocrine': 1, 'p2-neuro': 1
   };
 
   /* the hook the End module port left for the posters */
@@ -12027,7 +12033,7 @@ html[data-theme="dark"] .mq-st-row.is-act .st-hit:active,html[data-theme="dark"]
    the question bank - and a paper or a room round in progress is never interrupted. */
 (function () {
   'use strict';
-  var BUILD = 'zms56-v31';
+  var BUILD = 'zms56-v32';
   var KEY = 'zms56.autotake';
   var busy = false, checking = false, btn = null;
 
