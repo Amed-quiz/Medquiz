@@ -7655,6 +7655,7 @@ MQ.boot();
     paintChrome();
   }
   MQ.markStudy = markStudy;
+  MQ.streakRefresh = function () { streak = readStreak(); paintChrome(); };
 
   /* ---------------- "answered X of Y" ---------------- */
   function countDone(type, qs) {
@@ -13892,7 +13893,7 @@ html[data-theme="dark"] .dd-val{color:#cfd9ea}
    the question bank - and a paper or a room round in progress is never interrupted. */
 (function () {
   'use strict';
-  var BUILD = 'zms56-v82';
+  var BUILD = 'zms56-v83';
   var KEY = 'zms56.autotake';
   var busy = false, checking = false, btn = null;
 
@@ -14483,6 +14484,7 @@ html[data-theme="dark"] .dd-val{color:#cfd9ea}
       docs.forEach(function (d) { n2 += applyRemote(d.doc, hadAtLoad); });
       lastDocs = docs.length;
       if (docs.length) lsSet(VER, String(Math.max(+ls(VER) || 0, docs[docs.length - 1].t || 0)));
+      if (n2 && window.MQ && MQ.streakRefresh) { try { MQ.streakRefresh(); } catch (e) {} }
       return n2;
     })['catch'](function () { lastDocs = 0; return 0; });
   }
