@@ -1659,7 +1659,7 @@ html[data-theme="dark"] .mq-ec-t.r36-tick[aria-pressed="true"]{background:#2f5fa
 .r36-soon{flex:0 0 auto;display:inline-flex;align-items:center;border-radius:999px;padding:7px 11px;
   font-size:.74rem;font-weight:650;letter-spacing:.01em;background:transparent;color:#6B7A90;
   border:1px dashed #cfd8e6}
-html[data-theme="dark"] .r36-soon{color:#9fb0c8;border-color:#33415a}
+html[data-theme="dark"] .r36-soon{color:#9fb0c8;border-color:#33415a;direction:ltr;unicode-bidi:isolate}
 .r36-sooncard .r36-smeta{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.3}
 
 /* ---------- came before: the exam year a question was set in ----------
@@ -13692,7 +13692,7 @@ html[data-theme="dark"] #app .panel,html[data-theme="dark"] #app .card{backgroun
    the question bank - and a paper or a room round in progress is never interrupted. */
 (function () {
   'use strict';
-  var BUILD = 'zms56-v71';
+  var BUILD = 'zms56-v76';
   var KEY = 'zms56.autotake';
   var busy = false, checking = false, btn = null;
 
@@ -13900,19 +13900,35 @@ html[data-theme="dark"] #app .panel,html[data-theme="dark"] #app .card{backgroun
  module ticks and plan, the paper results, the streak, the
  resume place and the per-answer record.
 
- Shape: one snapshot per code, a small JSON of parts, each part
- stamped with the time it last changed. The snapshot rides the
- same two RPCs the app already uses, under a sibling code
- "<CODE>~S", split into rows because that is the only storage
- the client can read back. Nothing new is deployed, no answer
- row is touched, and a device running an older build never sees
- these rows (they are under another code).
+ Shape: one snapshot per device per code, a small JSON of parts,
+ each part stamped with the time it last changed. The snapshot
+ rides the same two RPCs the app already uses, under a sibling
+ code "<CODE>~S", cut into rows because the qid is the only
+ storage the client can write.
 
- Latest wins per part, and the parts that are sets are unioned
- on the way in, so a device that was offline does not wipe what
- the other one did. One code maps to one state: if the code on
- this device is not the one the stored state belongs to, the
- stored state is dropped before anything is pulled.
+ Rows, per device:
+   ~S3|<device>|P|<json>          the pointer: which bank is live, how many rows
+   ~S3|<device>|<bank>|<i>|<body> the snapshot itself, in order
+ A push writes the rows of the bank that is not live, then moves the
+ pointer, so a push that dies half way leaves the last good snapshot
+ intact. Rows are rewritten in place, never added to.
+
+ The row size is not free: the qid carries a btree index entry, and
+ Postgres refuses one that compresses past about 2.7 KB. Two rows of
+ 140,000 characters, which is what this block used to write, are
+ refused outright, so a real student's state never reached the server
+ at all. Rows now hold 8,000 characters, retried smaller if the server
+ still refuses, and the parts are packed rather than dropped.
+
+ Every device snapshot the server holds is read back, not only the
+ newest one, so a part one device wrote and another never did still
+ arrives. Latest wins per part, the parts that are sets are unioned,
+ and a part this device did not already hold before the page loaded
+ always takes the server's copy.
+
+ One code maps to one state: if the code on this device is not the
+ one the stored state belongs to, the stored state is dropped before
+ anything is pulled.
  ============================================================ */
 (function () {
   'use strict';
@@ -13921,11 +13937,13 @@ html[data-theme="dark"] #app .panel,html[data-theme="dark"] #app .card{backgroun
   var KEY = 'sb_publishable_7A3mc3Mu-zMeaEIh9m2o-g_jgosynkH';
   var OWNER = 'zms.sync.owner.v1', META = 'zms.sync.meta.v1', VER = 'zms.sync.ver.v1';
   var SAY = 'zms.sync.say.v1', RELOADED = 'zms.sync.reloaded.v1';
-  var HDR = '~S1|', ONE = '~S2|', DEVKEY = 'zms.sync.dev.v1';
-  /* zms_save carries only (code, qid, ok), so the snapshot has to live inside
-     the qid - and the qid is the row key. A stable key therefore needs fixed
-     slots: two rows per device, rewritten in place, never added to. */
-  var SLOTS = 2, SLICE = 140000, LOGWIRE = 800, DEBOUNCE = 180000;
+  var BANK = 'zms.sync.bank.v1', LAST = 'zms.sync.last.v1', ROWS = 'zms.sync.rows.v1';
+  var HDR = '~S1|', ONE = '~S2|', TWO = '~S3|', DEVKEY = 'zms.sync.dev.v1';
+  var SLICE = 8000, MIN_SLICE = 2000, MAXROWS = 120, OLD_SLOTS = 2;
+  var LOGWIRE = 800, DEBOUNCE = 180000, DEBOUNCE_BIG = 600000;
+  /* Chrome throws "Failed to fetch" on a keepalive body over 64 KB, so only a
+     small request keeps the keepalive that survives the page closing */
+  var KEEPMAX = 60000;
 
   /* every key that is a student's own data, with how it merges */
   var PARTS = {
@@ -13952,6 +13970,13 @@ html[data-theme="dark"] #app .panel,html[data-theme="dark"] #app .card{backgroun
   /* parts that are sets of things the student did: they only ever grow, so a
      newer timestamp must not throw the other device's entries away */
   var UNION = { deep: 1, byat: 1, me: 1, log: 1, maxday: 1, arr: 1 };
+  /* the parts that are never dropped to make a snapshot fit */
+  var KEEP = ['medquiz.me.v1', 'medquiz.done.v1', 'medquiz.streak.v1', 'medquiz.plan.v1',
+    'medquiz.wrong.v1', 'medquiz.endplan.v1', 'medquiz.endplan.days.v1',
+    'medquiz.endplan.targets.v1', 'medquiz.room.name.v1', 'medquiz.myplan.v1'];
+  /* the parts that go first when a snapshot has to be made smaller */
+  var SHED = ['medquiz.answers.v1', 'medquiz.where.v1', 'medquiz.endtests.v1',
+    'medquiz.finals.v1', 'medquiz.endplan.pull.v1', 'medquiz.hard.v1', 'medquiz.modules.v1'];
 
   function ls(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
@@ -13961,7 +13986,7 @@ html[data-theme="dark"] #app .panel,html[data-theme="dark"] #app .card{backgroun
   function code() { try { return String((window.__MQ_CODE && window.__MQ_CODE()) || '').toUpperCase(); } catch (e) { return ''; } }
   function store() { return code() + '~S'; }
   function isObj(v) { return v && typeof v === 'object' && !(v instanceof Array); }
-  /* one fixed token per device, so every save lands on the same row */
+  /* one fixed token per device, so every save lands on the same rows */
   function dev() {
     var d = ls(DEVKEY);
     if (d && /^[A-Z0-9]{8}$/.test(d)) return d;
@@ -13970,13 +13995,21 @@ html[data-theme="dark"] #app .panel,html[data-theme="dark"] #app .card{backgroun
     lsSet(DEVKEY, out);
     return out;
   }
+  /* what this device already held before this page started: a part in here is
+     the student's own, a part outside it is something this page has only just
+     defaulted, and the server's copy wins over that */
+  var hadAtLoad = {};
+  Object.keys(PARTS).forEach(function (k) { if (ls(k) !== null) hadAtLoad[k] = 1; });
 
   function rpc(fn, body) {
-    return fetch(BASE + '/rpc/' + fn, {
-      method: 'POST', keepalive: true,
+    var text = JSON.stringify(body);
+    var opt = {
+      method: 'POST',
       headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    }).then(function (r) {
+      body: text
+    };
+    if (text.length < KEEPMAX) opt.keepalive = true;
+    return fetch(BASE + '/rpc/' + fn, opt).then(function (r) {
       if (!r.ok) throw new Error('http ' + r.status);
       return r.text();
     }).then(function (t) {
@@ -14136,7 +14169,7 @@ html[data-theme="dark"] #app .panel,html[data-theme="dark"] #app .card{backgroun
     return { v: 1, p: out, n: n };
   }
 
-  function applyRemote(doc) {
+  function applyRemote(doc, had) {
     if (!isObj(doc) || !isObj(doc.p)) return 0;
     var meta = jget(META) || {}, changed = 0, keys = 0;
     Object.keys(doc.p).forEach(function (k) {
@@ -14146,7 +14179,9 @@ html[data-theme="dark"] #app .panel,html[data-theme="dark"] #app .card{backgroun
       var kind = PARTS[k];
       var mine = jget(k), mineT = meta[k] || 0, theirsT = +part.t || 0;
       if (mine === null && ls(k) !== null) mine = { __raw: ls(k) };
-      if (!UNION[kind] && mine !== null && theirsT < mineT) return;   /* equal stamps still merge */
+      /* an older server copy never overwrites a part this device already held;
+         a part it never held is taken whatever its stamp says */
+      if (mine !== null && had && had[k] && !UNION[kind] && theirsT < mineT) return;
       var next = merge(kind, mine, part.d);
       var sig = JSON.stringify(next);
       if (mine !== null && JSON.stringify(mine) === sig) { meta[k] = Math.max(mineT, theirsT); return; }
@@ -14159,55 +14194,97 @@ html[data-theme="dark"] #app .panel,html[data-theme="dark"] #app .card{backgroun
     return changed;
   }
 
+  var lastDocs = 0;
   function pullState() {
     return rpc('zms_load', { p_code: store() }).then(function (rows) {
-      var groups = {}, best = -1, one = null, oneVer = -1, ones = {};
+      var docs = [], groups = {}, best = -1, legacy = {}, ptr = {}, banks = {};
       (rows || []).forEach(function (r) {
         var q = String((r && r.qid) || '');
-        if (q.indexOf(ONE) === 0) {                 /* fixed slots, two per device */
-          var rest = q.slice(ONE.length), b1 = rest.indexOf('|'), b2 = rest.indexOf('|', b1 + 1);
-          if (b1 < 0 || b2 < 0) return;
-          var dk = rest.slice(0, b1), sl = +rest.slice(b1 + 1, b2);
-          if (!(sl >= 0 && sl < SLOTS)) return;
-          var slot = ones[dk] || (ones[dk] = {});
-          if (slot[sl] !== undefined) return;
-          slot[sl] = rest.slice(b2 + 1);
+        if (q.indexOf(TWO) === 0) {
+          var s = q.slice(TWO.length);
+          var b1 = s.indexOf('|'); if (b1 < 0) return;
+          var dk = s.slice(0, b1);
+          var rest = s.slice(b1 + 1);
+          var b2 = rest.indexOf('|');
+          var head = b2 < 0 ? rest : rest.slice(0, b2);
+          if (head === 'P') {                       /* the pointer row */
+            var pj = null;
+            try { pj = JSON.parse(rest.slice(b2 + 1)); } catch (e) { return; }
+            if (!isObj(pj) || !(pj.n > 0) || pj.n > MAXROWS) return;
+            ptr[dk] = { bank: +pj.b === 1 ? 1 : 0, n: +pj.n };
+            return;
+          }
+          var bank = +head;
+          if (!(bank === 0 || bank === 1)) return;
+          var r2 = rest.slice(b2 + 1);
+          var b3 = r2.indexOf('|'); if (b3 < 0) return;
+          var i = +r2.slice(0, b3);
+          if (!(i >= 0 && i < MAXROWS)) return;
+          var bk = banks[dk] || (banks[dk] = {});
+          var bkey = bank + ':' + i;
+          if (bk[bkey] === undefined) bk[bkey] = r2.slice(b3 + 1);
+          return;
+        }
+        if (q.indexOf(ONE) === 0) {                 /* the shape this block used to write */
+          var o = q.slice(ONE.length), o1 = o.indexOf('|'), o2 = o.indexOf('|', o1 + 1);
+          if (o1 < 0 || o2 < 0) return;
+          var odk = o.slice(0, o1), osl = +o.slice(o1 + 1, o2);
+          if (!(osl >= 0 && osl < OLD_SLOTS)) return;
+          var slot = legacy[odk] || (legacy[odk] = {});
+          if (slot[osl] !== undefined) return;
+          slot[osl] = o.slice(o2 + 1);
           return;
         }
         if (q.indexOf(HDR) !== 0) return;
-        var rest = q.slice(HDR.length), a = rest.indexOf('|'), b = rest.indexOf('|', a + 1), c = rest.indexOf('|', b + 1);
+        var rr = q.slice(HDR.length), a = rr.indexOf('|'), b = rr.indexOf('|', a + 1), c = rr.indexOf('|', b + 1);
         if (a < 0 || b < 0 || c < 0) return;
-        var ver = +rest.slice(0, a), i = +rest.slice(a + 1, b), total = +rest.slice(b + 1, c);
-        var body = rest.slice(c + 1);
-        if (!ver || !total || i < 0 || i >= total) return;
-        var g = groups[ver] || (groups[ver] = { total: total, got: {}, n: 0 });
-        if (g.got[i] !== undefined) return;
-        g.got[i] = body; g.n++;
+        var ver = +rr.slice(0, a), i2 = +rr.slice(a + 1, b), total = +rr.slice(b + 1, c);
+        var body2 = rr.slice(c + 1);
+        if (!ver || !total || i2 < 0 || i2 >= total) return;
+        var gg = groups[ver] || (groups[ver] = { total: total, got: {}, n: 0 });
+        if (gg.got[i2] !== undefined) return;
+        gg.got[i2] = body2; gg.n++;
         if (ver > best) best = ver;
       });
-      var doc = null, ver = -1;
+      function add(txt, fallbackT) {
+        if (!txt) return;
+        var d = null;
+        try { d = JSON.parse(txt); } catch (e) { return; }
+        if (!isObj(d) || !isObj(d.p)) return;
+        docs.push({ t: +d.t || fallbackT || 0, doc: d });
+      }
+      /* every device snapshot, not only the newest: a part one device wrote and
+         another never did still has to arrive */
+      Object.keys(banks).forEach(function (dk) {
+        var bk = banks[dk], p = ptr[dk], buf = '';
+        if (!p) return;                             /* nothing complete to read */
+        for (var i = 0; i < p.n; i++) {
+          var piece = bk[p.bank + ':' + i];
+          if (piece === undefined) return;          /* a push still in flight */
+          buf += piece;
+        }
+        add(buf, 0);
+      });
+      Object.keys(legacy).forEach(function (dk) {
+        if (ptr[dk]) return;                        /* a newer shape already covers it */
+        var slot = legacy[dk], buf = '';
+        for (var i = 0; i < OLD_SLOTS; i++) buf += (slot[i] || '');
+        add(buf, 0);
+      });
       if (best >= 0) {
-        var g = groups[best], buf = '';
-        if (g && g.n === g.total) {
-          for (var i = 0; i < g.total; i++) buf += (g.got[i] || '');
-          try { doc = JSON.parse(buf); ver = best; } catch (e) { doc = null; }
+        var bg = groups[best], bbuf = '';
+        if (bg && bg.n === bg.total) {
+          for (var i3 = 0; i3 < bg.total; i3++) bbuf += (bg.got[i3] || '');
+          add(bbuf, best);
         }
       }
-      /* the newest device snapshot assembled from its slots */
-      Object.keys(ones).forEach(function (dk) {
-        var slot = ones[dk], buf = '';
-        for (var i = 0; i < SLOTS; i++) buf += (slot[i] || '');
-        if (!buf) return;
-        var d1 = null;
-        try { d1 = JSON.parse(buf); } catch (e) { return; }
-        if (d1 && +d1.t > oneVer) { oneVer = +d1.t; one = d1; }
-      });
-      if (one && oneVer > ver) { doc = one; ver = oneVer; }
-      if (!doc) return 0;
-      var n = applyRemote(doc);
-      lsSet(VER, String(Math.max(+ls(VER) || 0, ver)));
-      return n;
-    })['catch'](function () { return 0; });
+      docs.sort(function (x, y) { return (+x.t || 0) - (+y.t || 0); });   /* oldest first, newest wins */
+      var n2 = 0;
+      docs.forEach(function (d) { n2 += applyRemote(d.doc, hadAtLoad); });
+      lastDocs = docs.length;
+      if (docs.length) lsSet(VER, String(Math.max(+ls(VER) || 0, docs[docs.length - 1].t || 0)));
+      return n2;
+    })['catch'](function () { lastDocs = 0; return 0; });
   }
 
   /* ---------------- push ---------------- */
@@ -14216,7 +14293,63 @@ html[data-theme="dark"] #app .panel,html[data-theme="dark"] #app .card{backgroun
     if (applying) return;
     pending = true;
     if (timer) clearTimeout(timer);
-    timer = setTimeout(flush, DEBOUNCE);
+    var big = (+ls(ROWS) || 0) > 8;              /* a large state is sent less often */
+    timer = setTimeout(flush, big ? DEBOUNCE_BIG : DEBOUNCE);
+  }
+  function plen(w) { return JSON.stringify(w).length; }
+  /* a snapshot is made to fit by shedding what the server can rebuild, never
+     by dropping the streak or the answered map */
+  function pack(wire, MAX) {
+    if (plen(wire) <= MAX) return true;
+    var log = wire.p['medquiz.answers.v1'];
+    if (log && log.d instanceof Array) log.d = log.d.slice(-50);
+    if (plen(wire) <= MAX) return true;
+    var done = wire.p['medquiz.done.v1'];
+    if (done && isObj(done.d) && isObj(done.d.mcq)) {   /* studied, not when */
+      var m = done.d.mcq;
+      for (var k in m) if (Object.prototype.hasOwnProperty.call(m, k)) m[k] = 1;
+    }
+    if (plen(wire) <= MAX) return true;
+    for (var i = 0; i < SHED.length && plen(wire) > MAX; i++) {
+      if (KEEP.indexOf(SHED[i]) >= 0) continue;
+      delete wire.p[SHED[i]];
+    }
+    if (plen(wire) <= MAX) return true;
+    /* last resort: only the parts that carry real work */
+    var keep = {};
+    KEEP.forEach(function (k) { if (wire.p[k]) keep[k] = wire.p[k]; });
+    wire.p = keep;
+    return plen(wire) <= MAX;
+  }
+  function sendRows(text, slice, bank) {
+    var dk = dev(), n = Math.ceil(text.length / slice);
+    if (n > MAXROWS) return Promise.reject(new Error('too many rows'));
+    /* four rows at a time: the rows are independent and the pointer waits for
+       all of them, so a burst only makes a large push arrive sooner */
+    var at = 0;
+    function burst() {
+      var batch = [];
+      for (var i = at; i < n && i < at + 4; i++) {
+        (function (i) {
+          batch.push(function () {
+            return rpc('zms_save', {
+              p_code: store(),
+              p_qid: TWO + dk + '|' + bank + '|' + i + '|' + text.slice(i * slice, (i + 1) * slice),
+              p_ok: true
+            });
+          });
+        })(i);
+      }
+      at += batch.length;
+      if (!batch.length) return Promise.resolve();
+      return Promise.all(batch.map(function (f) { return f(); }))
+        .then(function () { return burst(); });
+    }
+    /* the pointer goes last: until it moves, the previous snapshot is the one
+       every device reads */
+    return burst().then(function () {
+      return rpc('zms_save', { p_code: store(), p_qid: TWO + dk + '|P|' + JSON.stringify({ b: bank, n: n }), p_ok: true });
+    }).then(function () { return n; });
   }
   function flush() {
     if (busy || !pending) return;
@@ -14226,39 +14359,33 @@ html[data-theme="dark"] #app .panel,html[data-theme="dark"] #app .card{backgroun
     var doc = snapshot();
     if (!doc.n) return;
     var wire = JSON.parse(JSON.stringify(doc));
-    if (wire.p['medquiz.answers.v1'] && wire.p['medquiz.answers.v1'].d instanceof Array) {
-      wire.p['medquiz.answers.v1'].d = wire.p['medquiz.answers.v1'].d.slice(-LOGWIRE);
-    }
+    var logPart = wire.p['medquiz.answers.v1'];
+    if (logPart && logPart.d instanceof Array) logPart.d = logPart.d.slice(-LOGWIRE);
     var ver = Math.max(Date.now(), (+ls(VER) || 0) + 1);
     wire.t = ver;
-    var text = JSON.stringify(wire), MAX = SLOTS * SLICE;
-    if (text.length > MAX) {
-      delete wire.p['medquiz.answers.v1'];
-      text = JSON.stringify(wire);
-    }
-    if (text.length > MAX) {
-      delete wire.p['medquiz.where.v1'];
-      text = JSON.stringify(wire);
-    }
-    if (text.length > MAX) {
-      delete wire.p['medquiz.streak.v1'];
-      text = JSON.stringify(wire);
-    }
-    if (text.length > MAX) return;
-    /* one row per push; a second row only for a state too big for one */
+    var MAX = SLICE * MAXROWS;
+    if (!pack(wire, MAX)) { pending = true; return; }
+    var text = JSON.stringify(wire);
     var sig = JSON.stringify(wire.p);
-    if (ls('zms.sync.last.v1') === sig) return;   /* nothing changed since the last push */
+    if (ls(LAST) === sig) return;                /* nothing changed since the last push */
     busy = true;
-    var dk = dev(), chain = Promise.resolve(), n = text.length > SLICE ? SLOTS : 1;
-    for (var sl = 0; sl < n; sl++) {
-      (function (sl) {
-        chain = chain.then(function () {
-          return rpc('zms_save', { p_code: store(), p_qid: ONE + dk + '|' + sl + '|' + text.slice(sl * SLICE, (sl + 1) * SLICE), p_ok: true });
-        });
-      })(sl);
+    var bank = (+ls(BANK) === 1) ? 0 : 1;        /* write the bank that is not live */
+    var tries = [SLICE, 4000, MIN_SLICE], k = 0;
+    function attempt() {
+      return sendRows(text, tries[k], bank)['catch'](function (e) {
+        k++;
+        if (k < tries.length) return attempt();  /* the server refused the row size */
+        throw e;
+      });
     }
-    chain.then(function () { lsSet(VER, String(ver)); lsSet('zms.sync.last.v1', sig); busy = false; try { qFlush(); } catch (e) {} })
-      ['catch'](function () { busy = false; pending = true; });
+    attempt().then(function (n) {
+      lsSet(BANK, String(bank));
+      lsSet(ROWS, String(n));
+      lsSet(VER, String(ver));
+      lsSet(LAST, sig);
+      busy = false;
+      try { qFlush(); } catch (e) {}
+    }, function () { busy = false; pending = true; });
   }
 
   /* ---------------- answers: the rows the server already has ---------------- */
@@ -14373,7 +14500,6 @@ html[data-theme="dark"] #app .panel,html[data-theme="dark"] #app .card{backgroun
     applying = true;
     say();                                     /* the line the last restore asked for */
     var before = snapshot();
-    var fresh = before.n === 0;          /* nothing of this code on this device yet */
     Promise.all([pullState(), rebuildAnswers()])
       .then(function (res) {
         var got = res[1];
@@ -14382,6 +14508,9 @@ html[data-theme="dark"] #app .panel,html[data-theme="dark"] #app .card{backgroun
         Object.keys(after.p).forEach(function (k) {
           if (JSON.stringify(before.p[k] || null) !== JSON.stringify(after.p[k])) keys++;
         });
+        /* the server holds nothing for this code but this device does: this
+           device is the one that has to put it there */
+        if (!lastDocs && before.n) { pending = true; flush(); }
         var q = (got && got.ans) || 0, m = keys + ((got && got.wrong) || 0);
         if (!q && !m) { say(); try { qFlush(); } catch (e) {} return; }
         try { sessionStorage.setItem(SAY, JSON.stringify({ q: q, m: m })); } catch (e) {}
@@ -14407,7 +14536,7 @@ html[data-theme="dark"] #app .panel,html[data-theme="dark"] #app .card{backgroun
   var t = setInterval(function () {
     tries++;
     boot();
-    if (ran || tries > 100) clearInterval(t);
+    if (ran || tries > 2000) clearInterval(t);      /* a slow phone still gets there */
   }, 300);
   setTimeout(boot, 60);
 
@@ -14428,8 +14557,8 @@ html[data-theme="dark"] #app .panel,html[data-theme="dark"] #app .card{backgroun
   window.ZMS_SYNC = {
     pull: pullState, push: function () { pending = true; flush(); }, snapshot: snapshot,
     queued: qCount, flushAnswers: qFlush,
-    code: code, store: store, parts: PARTS, v: 'v28',
-    debug: function () { return { busy: busy, pending: pending, applying: applying, ran: ran }; }
+    code: code, store: store, parts: PARTS, v: 'v30',
+    debug: function () { return { busy: busy, pending: pending, applying: applying, ran: ran, docs: lastDocs, rows: +ls(ROWS) || 0 }; }
   };
 })();
 </script>
@@ -14942,7 +15071,7 @@ html[data-theme="dark"] #app .panel,html[data-theme="dark"] #app .card{backgroun
     body.appendChild(el('div','r36-stitle',o.title));
     if(o.meta) body.appendChild(el('div','r36-smeta r36-ownmeta',o.meta));
     b.appendChild(body);
-    b.appendChild(o.soon ? el('span','r36-soon','Coming soon') : el('span','r36-open','<span>Open</span>'+sv('chev')));
+    b.appendChild(o.soon ? el('span','r36-soon',o.soonLabel||'Coming soon') : el('span','r36-open','<span>Open</span>'+sv('chev')));
     if(o.bar){
       var w=el('div','r36-barrow');
       w.appendChild(el('div','r36-sbar','<i style="width:'+o.bar[0]+'%"></i>'));
@@ -14970,6 +15099,8 @@ html[data-theme="dark"] #app .panel,html[data-theme="dark"] #app .card{backgroun
       go:'#/modules/paediatric', icon:'heart', tint:2}));
     grid.appendChild(mkCard({title:'End module', meta:'Paediatric end module'+(topics?' · '+topics+' topics':''),
       go:'#/end/paed', icon:'layers', tint:3}));
+    grid.appendChild(mkCard({title:'Final', meta:'Awaiting details', icon:'layers', tint:1, soon:true, soonLabel:'coming soon…'}));
+    grid.appendChild(mkCard({title:'Practical', meta:'Awaiting details', icon:'stack', tint:2, soon:true, soonLabel:'coming soon…'}));
   }
   function modulesPage(){
     var h=(location.hash||'').replace(/^#\/?/,'').split('/');
