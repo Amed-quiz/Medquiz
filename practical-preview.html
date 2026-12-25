@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>براكتيكال — ZMS 56</title>
+<script>
+/* ============================================================
+   المحتوى — من هنا
+   كل اللي بيتعدّل في البراكتيكال موجود في البلوك ده وبس:
+   التوبيكات (title / sub)، الصور جوه كل توبيك (slides)،
+   العلامات على الصورة (markers: x و y بالنسبة المئوية و label)،
+   والأسئلة (qs: السؤال، الاختيارات opts، و a = رقم الإجابة الصح
+   من أول صفر).
+   الشكل: window.PR_DATA = [ { id, title, sub, shape, slides: [
+     { id, cap, markers: [{ x, y, label }], qs: [{ id, q, opts, a }] }
+   ] } ]
+   shape بيتغيّر بين torso / abdomen / cells وهو شكل الرسم المؤقت بس.
+   المحتوى — لحد هنا
+   ============================================================ */
+window.PR_DATA = [
+    {
+      id: 'cardio', title: 'CARDIO', sub: 'القلب', shape: 'torso',
+      slides: [
+        {
+          id: 'c1', cap: 'منظر أمامي للقلب',
+          markers: [
+            { x: 46, y: 48, label: 'القلب' },
+            { x: 58, y: 28, label: 'الأورطي' },
+            { x: 34, y: 34, label: 'الوريد الأجوف' }
+          ],
+          qs: [
+            { id: 'c1q1', q: 'الأورطي بيطلع من أنهي جزء في القلب؟', opts: ['البطين الشمال', 'الأذين اليمين', 'البطين اليمين'], a: 0 }
+          ]
+        },
+        {
+          id: 'c2', cap: 'الأوعية الكبيرة',
+          markers: [
+            { x: 62, y: 28, label: 'الشريان الرئوي' },
+            { x: 30, y: 42, label: 'الأذين الشمال' }
+          ],
+          qs: [
+            { id: 'c2q1', q: 'الشريان الرئوي بيوصّل الدم من القلب للرئتين؟', opts: ['أيوه', 'لأ'], a: 0 }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'chest', title: 'CHEST', sub: 'الصدر', shape: 'torso',
+      slides: [
+        {
+          id: 'ch1', cap: 'منظر أمامي للصدر',
+          markers: [
+            { x: 50, y: 20, label: 'القص' },
+            { x: 28, y: 44, label: 'الرئة اليمين' },
+            { x: 72, y: 44, label: 'الرئة الشمال' },
+            { x: 50, y: 74, label: 'الحجاب الحاجز' }
+          ],
+          qs: [
+            { id: 'ch1q1', q: 'القص بيقع فين بالنسبة للرئتين؟', opts: ['بينهم في النص', 'تحت الرئتين', 'برّه الضلوع'], a: 0 }
+          ]
+        },
+        {
+          id: 'ch2', cap: 'القصبة الهوائية والشعب',
+          markers: [
+            { x: 50, y: 28, label: 'القصبة الهوائية' },
+            { x: 58, y: 52, label: 'الشعبة اليمين' },
+            { x: 42, y: 52, label: 'الشعبة الشمال' }
+          ],
+          qs: [
+            { id: 'ch2q1', q: 'القصبة الهوائية بتقسم لكام شعبة أساسية؟', opts: ['اتنين', 'تلاتة', 'أربعة'], a: 0 }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'git', title: 'GIT', sub: 'الجهاز الهضمي', shape: 'abdomen',
+      slides: [
+        {
+          id: 'g1', cap: 'المعدة والأمعاء',
+          markers: [
+            { x: 40, y: 30, label: 'المعدة' },
+            { x: 50, y: 58, label: 'الأمعاء الدقيقة' },
+            { x: 64, y: 74, label: 'القولون' }
+          ],
+          qs: [
+            { id: 'g1q1', q: 'الأمعاء الدقيقة بتيجي قبل القولون في مسار الهضم؟', opts: ['أيوه', 'لأ'], a: 0 }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'hep', title: 'HEPATOLOGY', sub: 'الكبد', shape: 'abdomen',
+      slides: [
+        {
+          id: 'hp1', cap: 'الكبد والمرارة',
+          markers: [
+            { x: 38, y: 34, label: 'الكبد' },
+            { x: 60, y: 46, label: 'المرارة' },
+            { x: 52, y: 62, label: 'القناة الصفراوية' }
+          ],
+          qs: [
+            { id: 'hp1q1', q: 'المرارة بتخزّن العصارة الصفراوية؟', opts: ['أيوه', 'لأ'], a: 0 }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'prev', title: 'PREVENTION', sub: 'الوقاية', shape: 'cells',
+      slides: [
+        {
+          id: 'pv1', cap: 'خطوات الوقاية',
+          markers: [
+            { x: 34, y: 38, label: 'التطعيم' },
+            { x: 60, y: 36, label: 'الفحص الدوري' },
+            { x: 48, y: 66, label: 'نمط الحياة' }
+          ],
+          qs: [
+            { id: 'pv1q1', q: 'الفحص الدوري بيساعد إن المرض يتكتشف بدري؟', opts: ['أيوه', 'لأ'], a: 0 }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'radio', title: 'RADIOLOGY', sub: 'الأشعة', shape: 'cells',
+      slides: [
+        {
+          id: 'rd1', cap: 'أنواع التصوير',
+          markers: [
+            { x: 30, y: 40, label: 'أشعة سينية' },
+            { x: 56, y: 32, label: 'أشعة مقطعية' },
+            { x: 62, y: 66, label: 'موجات صوتية' }
+          ],
+          qs: [
+            { id: 'rd1q1', q: 'الأشعة المقطعية بتدي صور مقطعية للجسم؟', opts: ['أيوه', 'لأ'], a: 0 }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'paeds', title: 'Paediatric', sub: 'أطفال', shape: 'torso',
+      slides: [
+        {
+          id: 'p1', cap: 'مخطط النمو',
+          markers: [
+            { x: 34, y: 40, label: 'الوزن' },
+            { x: 50, y: 40, label: 'الطول' },
+            { x: 66, y: 40, label: 'محيط الرأس' }
+          ],
+          qs: [
+            { id: 'p1q1', q: 'الوزن والطول ومحيط الرأس بيتقاسوا مع بعض في المتابعة؟', opts: ['أيوه', 'لأ'], a: 0 }
+          ]
+        },
+        {
+          id: 'p2', cap: 'التطور الحركي',
+          markers: [
+            { x: 38, y: 44, label: 'الجلوس' },
+            { x: 54, y: 56, label: 'الحبو' },
+            { x: 64, y: 70, label: 'المشي' }
+          ],
+          qs: [
+            { id: 'p2q1', q: 'التطور الحركي بيتابع حسب سن الطفل؟', opts: ['أيوه', 'لأ'], a: 0 }
+          ]
+        }
+      ]
+    }
+  ];
+</script>
+
+<style>
+/* ===== tokens: same visual language as the site ===== */
+:root{
+  --sans:"IBM Plex Sans Arabic","Segoe UI",Tahoma,sans-serif;
+  --serif:"Noto Naskh Arabic","Amiri",serif;
+  --page:#e3eaf4; --card:#ffffff; --raised:#f4f7fc; --line:#d3dded;
+  --ink:#12306b; --muted:#5b6b86; --navy:#12306b; --accent:#2f5fa8;
+  --ok:#1f7a4d; --okbg:#e6f4ec; --bad:#a83232; --badbg:#fbeaea;
+  --mk:#2f5fa8; --mk-on:#0f2d63; --brand:#12306b;
+  --r-sm:10px; --r-md:14px; --r-lg:18px;
+  --shadow:0 10px 24px rgba(18,48,107,.08);
+}
+html[data-theme="dark"]{
+  --page:#050506; --card:#101013; --raised:#1a1a1e; --line:#2a2a30;
+  --ink:#ededf0; --muted:#a0a0a8; --navy:#ededf0; --accent:#2f5fa8;
+  --ok:#5fd39a; --okbg:#12241b; --bad:#f08a8a; --badbg:#241314;
+  --mk:#3a72c4; --mk-on:#1d4f9e; --brand:#2f5fa8;
+  --shadow:0 10px 24px rgba(0,0,0,.5);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--page);color:var(--ink);font-family:var(--sans)}
+body{padding-bottom:28px}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:520px;margin:0 auto;padding:0 14px}
+.top{position:sticky;top:0;z-index:20;background:var(--card);border-bottom:1px solid var(--line)}
+.top-in{display:flex;align-items:center;gap:10px;padding:10px 14px;max-width:520px;margin:0 auto}
+.mark{width:34px;height:34px;border-radius:9px;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:700}
+.brand{font-weight:700;font-size:.95rem}
+.brand small{display:block;font-weight:400;color:var(--muted);font-size:.68rem}
+.grow{flex:1}
+.iconbtn{background:var(--raised);border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:8px 11px;font:inherit;font-size:.8rem;cursor:pointer}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow);padding:16px;margin-top:14px}
+h1{font-size:1.15rem;margin:16px 0 4px}
+.hint{color:var(--muted);font-size:.82rem;line-height:1.6;margin:0}
+.btn{border:1px solid var(--line);background:var(--raised);color:var(--ink);border-radius:11px;padding:10px 14px;font:inherit;font-size:.85rem;cursor:pointer}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.sm{padding:7px 11px;font-size:.78rem}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+/* topic list */
+.tcard{display:flex;flex-direction:column;gap:10px}
+.tcard h3{margin:0;font-size:1rem}
+.tcard .sub{color:var(--muted);font-size:.76rem}
+.bar{height:7px;border-radius:99px;background:var(--raised);border:1px solid var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent)}
+.meta{display:flex;justify-content:space-between;align-items:center;font-size:.76rem;color:var(--muted)}
+/* figure */
+.figbox{position:relative;margin-top:12px;border-radius:var(--r-md);overflow:hidden;background:var(--raised);border:1px solid var(--line)}
+.figbox.zoom{max-height:340px;overflow:auto}
+.fig{position:relative;width:100%;display:block}
+.fig svg{display:block;width:100%;height:auto}
+.figbox.zoom .fig svg{transform:scale(1.7);transform-origin:top center}
+.phi{fill:rgba(47,95,168,.10);stroke:var(--accent);stroke-width:1.4}
+.phi2{fill:rgba(47,95,168,.18);stroke:var(--accent);stroke-width:1.4}
+.phln{stroke:var(--accent);stroke-width:1.6;fill:none}
+.placeholder-note{position:absolute;left:8px;bottom:6px;font-size:.62rem;color:var(--muted);background:var(--card);border:1px solid var(--line);border-radius:7px;padding:2px 7px}
+.mk{position:absolute;transform:translate(-50%,-50%);width:26px;height:26px;border-radius:50%;border:2px solid #fff;background:var(--mk);color:#fff;font:inherit;font-size:.76rem;font-weight:700;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.mk.on{background:var(--mk-on);color:#fff}
+.lbl{position:absolute;transform:translate(-50%,-50%);background:var(--card);border:1px solid var(--accent);color:var(--ink);border-radius:9px;padding:4px 9px;font-size:.74rem;white-space:nowrap;box-shadow:var(--shadow);z-index:5}
+/* questions */
+.q{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
+.q p.stem{margin:0 0 10px;font-size:.88rem;line-height:1.6}
+.opt{display:block;width:100%;text-align:right;background:var(--raised);border:1px solid var(--line);color:var(--ink);border-radius:11px;padding:10px 12px;font:inherit;font-size:.84rem;margin-bottom:8px;cursor:pointer}
+.opt.right{background:var(--okbg);border-color:var(--ok);color:var(--ok);font-weight:600}
+.opt.wrong{background:var(--badbg);border-color:var(--bad);color:var(--bad)}
+.opt:disabled{cursor:default}
+.slidecap{font-size:.82rem;color:var(--muted);margin:10px 0 0}
+.pager{display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:8px}
+.count{font-size:.78rem;color:var(--muted)}
+.done{font-size:.74rem;color:var(--ok);border:1px solid var(--ok);border-radius:99px;padding:3px 9px}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <div class="mark">Z</div>
+    <div class="brand">ZMS 56<small>براكتيكال</small></div>
+    <div class="grow"></div>
+    <button class="iconbtn" id="themeBtn" type="button">الوضع</button>
+  </div>
+</header>
+
+<main class="wrap" id="app"></main>
+
+<script>
+/* ============================================================
+   براكتيكال — prototype, standalone.
+   Nothing here is taken from any other site: the diagrams are
+   drawn in this file as SVG placeholders, the words are written
+   for this demo, and the images are meant to be replaced with
+   the student's own material.
+
+   Progress is saved the way the site already saves it: in this
+   device's localStorage, under the student code, so the same
+   student sees the same ticks after a reload.
+   ============================================================ */
+(function () {
+  'use strict';
+
+  var LS_KEY = 'medquiz.practical.v1';
+  var THEME_KEY = 'medquiz.theme.v1';
+  var CODE_KEY = 'medquiz.code.v1';      /* the site's own student code, when this file is served beside it */
+
+  function code() { try { return localStorage.getItem(CODE_KEY) || ''; } catch (e) { return ''; } }
+  function storeKey() { return LS_KEY + ':' + (code() || 'local'); }
+  function load() {
+    try { return JSON.parse(localStorage.getItem(storeKey()) || '{}') || {}; } catch (e) { return {}; }
+  }
+  function save(db) { try { localStorage.setItem(storeKey(), JSON.stringify(db)); } catch (e) {} }
+  var db = load();
+
+  /* ---------------- demo content ---------------- */
+  var DATA = window.PR_DATA || [];
+
+  /* ---------------- theme ---------------- */
+  function theme() { return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'; }
+  function setTheme(t) {
+    document.documentElement.setAttribute('data-theme', t);
+    try { localStorage.setItem(THEME_KEY, t); } catch (e) {}
+  }
+  try { var savedTheme = localStorage.getItem(THEME_KEY); if (savedTheme) setTheme(savedTheme); } catch (e) {}
+  document.getElementById('themeBtn').addEventListener('click', function () {
+    setTheme(theme() === 'dark' ? 'light' : 'dark');
+  });
+
+  /* ---------------- diagrams (drawn here, placeholders) ---------------- */
+  function svgFor(shape) {
+    var head = '<svg viewBox="0 0 300 260" role="img" aria-label="صورة توضيحية مؤقتة">';
+    var frame = '<rect x="6" y="6" width="288" height="248" rx="16" fill="none" stroke="var(--line)" stroke-dasharray="7 6" stroke-width="1.5"/>';
+    var g = '';
+    if (shape === 'torso') {
+      g = '<path class="phln" d="M150 34c-30 0-52 16-62 34-10 18-12 52-8 78 4 26 10 48 16 62"/>' +
+          '<path class="phln" d="M150 34c30 0 52 16 62 34 10 18 12 52 8 78-4 26-10 48-16 62"/>' +
+          '<ellipse class="phi" cx="108" cy="120" rx="34" ry="52"/>' +
+          '<ellipse class="phi" cx="192" cy="120" rx="34" ry="52"/>' +
+          '<rect class="phi2" x="142" y="70" width="16" height="96" rx="8"/>' +
+          '<path class="phln" d="M70 190h160"/>';
+    } else if (shape === 'abdomen') {
+      g = '<rect class="phi" x="70" y="48" width="160" height="164" rx="26"/>' +
+          '<path class="phln" d="M150 48v164M70 130h160"/>' +
+          '<ellipse class="phi2" cx="108" cy="92" rx="26" ry="18"/>' +
+          '<ellipse class="phi2" cx="196" cy="92" rx="24" ry="20"/>' +
+          '<ellipse class="phi" cx="150" cy="160" rx="46" ry="34"/>';
+    } else {
+      g = '<g>' +
+          '<ellipse class="phi" cx="86" cy="96" rx="26" ry="34"/>' +
+          '<ellipse class="phi" cx="150" cy="80" rx="26" ry="34"/>' +
+          '<ellipse class="phi" cx="214" cy="96" rx="26" ry="34"/>' +
+          '<ellipse class="phi2" cx="112" cy="166" rx="30" ry="26"/>' +
+          '<ellipse class="phi2" cx="188" cy="166" rx="30" ry="26"/>' +
+          '<path class="phln" d="M40 210h220"/>' +
+          '</g>';
+    }
+    return head + frame + g + '</svg>';
+  }
+
+  /* ---------------- progress ---------------- */
+  function tdb(tid) { db[tid] = db[tid] || { slides: {} }; return db[tid]; }
+  function sdb(tid, sid) { var t = tdb(tid); t.slides[sid] = t.slides[sid] || { answers: {} }; return t.slides[sid]; }
+  function slideDone(tid, slide) {
+    var s = tdb(tid).slides[slide.id];
+    if (!s) return false;
+    return slide.qs.every(function (q) { return typeof s.answers[q.id] === 'number'; });
+  }
+  function topicCounts(t) {
+    var done = t.slides.filter(function (s) { return slideDone(t.id, s); }).length;
+    return { done: done, total: t.slides.length };
+  }
+
+  /* ---------------- views ---------------- */
+  var app = document.getElementById('app');
+  var ui = { tid: null, si: 0, open: {}, zoom: false, answered: {} };
+
+  function listView() {
+    var h = '<h1>براكتيكال</h1><p class="hint">اختار توبيك الأول، وبعدها تفتح صوره واحدة واحدة. كل صورة ليها أسئلتها.</p>';
+    DATA.forEach(function (t) {
+      var c = topicCounts(t);
+      var pct = Math.round(c.done / c.total * 100);
+      h += '<section class="panel tcard">' +
+        '<div class="row" style="justify-content:space-between;align-items:baseline">' +
+          '<h3>' + t.title + '</h3><span class="sub">' + t.sub + '</span>' +
+        '</div>' +
+        '<div class="meta"><span>' + t.slides.length + ' صور</span><span>' + c.done + ' من ' + c.total + ' خلصت</span></div>' +
+        '<div class="bar"><i style="width:' + pct + '%"></i></div>' +
+        '<div class="row" style="margin-top:4px"><button class="btn primary" data-go="' + t.id + '">افتح التوبيك</button></div>' +
+        '</section>';
+    });
+    return h;
+  }
+
+  function slideView() {
+    var t = DATA.filter(function (x) { return x.id === ui.tid; })[0];
+    if (!t) { ui.tid = null; return listView(); }
+    var s = t.slides[ui.si];
+    var st = tdb(t.id).slides[s.id] || { answers: {} };
+    var h = '<div class="row" style="margin-top:14px"><button class="btn sm" data-back="1">رجوع للتوبيكات</button>' +
+            '<div class="grow"></div><span class="count">صورة ' + (ui.si + 1) + ' من ' + t.slides.length + '</span></div>';
+    h += '<h1>' + t.title + '</h1><p class="hint">' + s.cap + '</p>';
+    h += '<section class="panel">';
+    h += '<div class="figbox' + (ui.zoom ? ' zoom' : '') + '"><div class="fig" id="fig">' + svgFor(t.shape);
+    s.markers.forEach(function (m, i) {
+      var on = ui.open[s.id + ':' + i];
+      h += '<button type="button" class="mk' + (on ? ' on' : '') + '" data-mk="' + i + '" style="left:' + m.x + '%;top:' + m.y + '%">' + (i + 1) + '</button>';
+      if (on) h += '<span class="lbl" style="left:' + m.x + '%;top:' + (m.y - 9) + '%">' + m.label + '</span>';
+    });
+    h += '<span class="placeholder-note">صورة مؤقتة</span></div></div>';
+    h += '<div class="row" style="margin-top:12px">' +
+         '<button class="btn sm" data-all="1">أظهر كل الأسماء</button>' +
+         '<button class="btn sm" data-reset="1">اقفل الأسماء</button>' +
+         '<button class="btn sm" data-zoom="1">' + (ui.zoom ? 'صغّر' : 'زوّم') + '</button>' +
+         '</div>';
+    h += '<div class="q"><p class="stem" style="font-weight:600">أسئلة على الصورة</p>';
+    s.qs.forEach(function (q, qi) {
+      var picked = st.answers[q.id];
+      h += '<div class="q"><p class="stem">' + (qi + 1) + '. ' + q.q + '</p>';
+      q.opts.forEach(function (o, oi) {
+        var cls = 'opt';
+        if (typeof picked === 'number') {
+          if (oi === q.a) cls += ' right';
+          else if (oi === picked) cls += ' wrong';
+        }
+        h += '<button type="button" class="' + cls + '" data-q="' + q.id + '" data-o="' + oi + '"' + (typeof picked === 'number' ? ' disabled' : '') + '>' + o + '</button>';
+      });
+      h += '</div>';
+    });
+    h += '</div>';
+    var done = slideDone(t.id, s);
+    h += '<div class="pager"><button class="btn sm" data-prev="1"' + (ui.si === 0 ? ' disabled' : '') + '>اللي قبلها</button>' +
+         '<span class="count">' + (done ? '<span class="done">خلصت</span>' : 'لسه فيه أسئلة') + '</span>' +
+         '<button class="btn sm" data-next="1"' + (ui.si >= t.slides.length - 1 ? ' disabled' : '') + '>اللي بعدها</button></div>';
+    h += '</section>';
+    return h;
+  }
+
+  function render() {
+    app.innerHTML = ui.tid ? slideView() : listView();
+  }
+
+  app.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('button') : null;
+    if (!b) return;
+    if (b.getAttribute('data-go')) { ui.tid = b.getAttribute('data-go'); ui.si = 0; ui.open = {}; ui.zoom = false; render(); return; }
+    if (b.getAttribute('data-back')) { ui.tid = null; ui.open = {}; ui.zoom = false; render(); return; }
+    if (b.hasAttribute('data-mk')) {
+      var i = +b.getAttribute('data-mk');
+      var t = DATA.filter(function (x) { return x.id === ui.tid; })[0];
+      var s = t.slides[ui.si];
+      var k = s.id + ':' + i;
+      ui.open[k] = !ui.open[k];
+      render(); return;
+    }
+    if (b.getAttribute('data-all')) {
+      var t2 = DATA.filter(function (x) { return x.id === ui.tid; })[0];
+      t2.slides[ui.si].markers.forEach(function (m, i) { ui.open[t2.slides[ui.si].id + ':' + i] = true; });
+      render(); return;
+    }
+    if (b.getAttribute('data-reset')) { ui.open = {}; render(); return; }
+    if (b.getAttribute('data-zoom')) { ui.zoom = !ui.zoom; render(); return; }
+    if (b.getAttribute('data-prev')) { ui.si = Math.max(0, ui.si - 1); ui.open = {}; ui.zoom = false; render(); return; }
+    if (b.getAttribute('data-next')) {
+      var t3 = DATA.filter(function (x) { return x.id === ui.tid; })[0];
+      ui.si = Math.min(t3.slides.length - 1, ui.si + 1); ui.open = {}; ui.zoom = false; render(); return;
+    }
+    if (b.getAttribute('data-q')) {
+      var qid = b.getAttribute('data-q'), oi = +b.getAttribute('data-o');
+      var t4 = DATA.filter(function (x) { return x.id === ui.tid; })[0];
+      var st = sdb(t4.id, t4.slides[ui.si].id);
+      if (typeof st.answers[qid] === 'number') return;
+      st.answers[qid] = oi;
+      save(db);
+      render(); return;
+    }
+  });
+
+  render();
+
+  /* small hook so the prototype can be driven for a look at a given state */
+  window.PR = {
+    open: function (tid, si) { ui.tid = tid; ui.si = si || 0; ui.open = {}; ui.zoom = false; render(); },
+    label: function (i) { var t = DATA.filter(function (x) { return x.id === ui.tid; })[0]; var s = t.slides[ui.si]; ui.open[s.id + ':' + i] = true; render(); },
+    all: function () { var t = DATA.filter(function (x) { return x.id === ui.tid; })[0]; t.slides[ui.si].markers.forEach(function (m, i) { ui.open[t.slides[ui.si].id + ':' + i] = true; }); render(); },
+    answer: function (qid, oi) { var t = DATA.filter(function (x) { return x.id === ui.tid; })[0]; var st = sdb(t.id, t.slides[ui.si].id); st.answers[qid] = oi; save(db); render(); },
+    home: function () { ui.tid = null; render(); },
+    theme: setTheme
+  };
+})();
+</script>
+</body>
+</html>
