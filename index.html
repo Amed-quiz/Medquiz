@@ -13892,7 +13892,7 @@ html[data-theme="dark"] .dd-val{color:#cfd9ea}
    the question bank - and a paper or a room round in progress is never interrupted. */
 (function () {
   'use strict';
-  var BUILD = 'zms56-v81';
+  var BUILD = 'zms56-v82';
   var KEY = 'zms56.autotake';
   var busy = false, checking = false, btn = null;
 
@@ -15831,11 +15831,6 @@ html[data-theme="dark"] .dd-val{color:#cfd9ea}
     var hb=el('button','r36-pbtn','Open'); hb.type='button';
     hb.addEventListener('click',function(){ var ov=document.querySelector('.r36-overlay'); if(ov) ov.style.display='flex'; });
     r5.appendChild(hb); c3.appendChild(r5);
-    var r5b=el('div','r36-prow');
-    r5b.appendChild(el('span','r36-pk','عن الموقع'));
-    var ab=el('button','r36-pbtn','افتح'); ab.type='button';
-    ab.addEventListener('click',function(){ location.hash='#/about'; });
-    r5b.appendChild(ab); c3.appendChild(r5b);
     var r6=el('div','r36-prow');
     r6.appendChild(el('span','r36-pk','Progress and reset'));
     var pb=el('button','r36-pbtn','Open progress'); pb.type='button';
