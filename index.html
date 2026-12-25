@@ -7525,6 +7525,8 @@ MQ.boot();
   var SVG_MOON = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>';
   var SVG_SUN = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0-5v2.2M12 19.8V22M2 12h2.2M19.8 12H22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" fill="none"/></svg>';
   var SVG_FIRE = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12.9 1.4c.4 3.2-1 4.6-2.6 6.1C8.4 9.3 6.5 11.2 6.5 14a5.5 5.5 0 0 0 11 0c0-2.3-1.1-4-2.3-5.2.3 1.1.1 2.1-.6 2.8.1-2.6-1-4.6-1.7-6.1-.4-.9-.7-1.9 0-4.1z"/></svg>';
+  /* the theme can arrive from another device: repaint it without a reload */
+  MQ.themeRefresh = function () { try { applyTheme(readTheme()); } catch (e) {} };
   function prefersDark() {
     try { return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches); } catch (e) { return false; }
   }
@@ -8614,6 +8616,7 @@ MQ.boot();
 
   /* ---------------- what stays on this device ---------------- */
   var LS = 'medquiz.me.v1';
+  var nameSkipped = false;      /* this visit only: the card comes back on the next open */
   var store = readStore();
 
   function readStore() {
@@ -9415,7 +9418,8 @@ MQ.boot();
   }
 
   function injectName(app) {
-    if (store.name || store.skip || app.querySelector('.mq-namecard')) return;
+    /* asked again on every open until a name is saved; skip only closes it for this visit */
+    if (store.name || nameSkipped || app.querySelector('.mq-namecard')) return;
     var r = S.route || [];
     var show = false;
     if (!r.length) show = true;
@@ -9604,7 +9608,7 @@ MQ.boot();
     }
 
     if (act === 'name-save') { e.preventDefault(); saveName(); return; }
-    if (act === 'name-skip') { e.preventDefault(); store.skip = 1; saveStore(); MQ.render(); return; }
+    if (act === 'name-skip') { e.preventDefault(); nameSkipped = true; MQ.render(); return; }
   });
 
   MQ.extra = { render: render, afterRender: afterRender, beginItems: beginItems,
@@ -13893,7 +13897,7 @@ html[data-theme="dark"] .dd-val{color:#cfd9ea}
    the question bank - and a paper or a room round in progress is never interrupted. */
 (function () {
   'use strict';
-  var BUILD = 'zms56-v83';
+  var BUILD = 'zms56-v84';
   var KEY = 'zms56.autotake';
   var busy = false, checking = false, btn = null;
 
@@ -14155,6 +14159,8 @@ html[data-theme="dark"] .dd-val{color:#cfd9ea}
     'medquiz.hard.v1': 'deep',
     'medquiz.answers.v1': 'log',
     'medquiz.streak.v1': 'maxday',
+    'medquiz.theme.v1': 'lww',
+    'medquiz.saylang.v1': 'lww',
     'medquiz.where.v1': 'byat',
     'medquiz.endcheck.v1': 'deep',
     'medquiz.endplan.v1': 'lww',
@@ -14484,7 +14490,10 @@ html[data-theme="dark"] .dd-val{color:#cfd9ea}
       docs.forEach(function (d) { n2 += applyRemote(d.doc, hadAtLoad); });
       lastDocs = docs.length;
       if (docs.length) lsSet(VER, String(Math.max(+ls(VER) || 0, docs[docs.length - 1].t || 0)));
-      if (n2 && window.MQ && MQ.streakRefresh) { try { MQ.streakRefresh(); } catch (e) {} }
+      if (n2 && window.MQ) {
+        try { if (MQ.streakRefresh) MQ.streakRefresh(); } catch (e) {}
+        try { if (MQ.themeRefresh) MQ.themeRefresh(); } catch (e) {}
+      }
       return n2;
     })['catch'](function () { lastDocs = 0; return 0; });
   }
