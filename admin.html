@@ -56,7 +56,12 @@ tr:last-child td{border-bottom:0}
 .tab.on{background:var(--navy);color:#fff;border-color:var(--navy)}
 .empty{text-align:center;color:var(--muted);padding:22px 0;font-size:.86rem}
 .bar2{display:flex;align-items:center;gap:8px;margin:0 0 10px}
+@media (max-width:520px){.bar2{flex-wrap:wrap}.bar2 .sp{display:none}.tab{font-size:.74rem;padding:6px 9px}}
 .bar2 .sp{flex:1}
+.statrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:var(--pale);border:1px solid var(--line);border-radius:12px;padding:10px 12px;text-align:right}
+.stat b{display:block;font-family:var(--serif);font-size:1.4rem;font-weight:700;color:var(--navy);line-height:1.15;font-variant-numeric:tabular-nums}
+.stat span{display:block;font-size:.74rem;color:var(--muted);margin-top:2px}
 .namebtn{background:none;border:0;font:inherit;font-size:.82rem;font-weight:700;color:#1b4c93;cursor:pointer;padding:2px 4px;text-decoration:underline;text-underline-offset:2px}
 .namebtn:hover{color:#0f244d}
 .nameform{display:flex;gap:6px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
@@ -89,10 +94,20 @@ tr:last-child td{border-bottom:0}
     <div class="err" id="gateErr" hidden></div>
   </section>
 
+  <section class="card" id="stats" hidden>
+    <div class="statrow">
+      <div class="stat"><b id="stAns">0</b><span>إجمالي الإجابات</span></div>
+      <div class="stat"><b id="stCodes">0</b><span>عدد الأكواد</span></div>
+      <div class="stat"><b id="stToday">0</b><span>كود نشط النهاردة</span></div>
+      <div class="stat"><b id="stDays">0</b><span>كود نشط في 14 يوم</span></div>
+    </div>
+  </section>
+
   <section class="card" id="list" hidden>
     <div class="bar2">
       <button class="tab on" data-tab="today">النشطين النهاردة</button>
       <button class="tab" data-tab="days">أعلى النشطين في 14 يوم</button>
+      <button class="tab" data-tab="recent">آخر النشطين</button>
       <span class="sp"></span>
       <button class="btn outline sm" id="refresh">تحديث</button>
     </div>
@@ -187,7 +202,7 @@ tr:last-child td{border-bottom:0}
     return 'ZMS-\u2022\u2022\u2022' + (h ? h.slice(-3) : '');
   }
 
-  var TAB = /[?&]tab=days/.test(location.search) ? 'days' : 'today';
+  var TAB = /[?&]tab=days/.test(location.search) ? 'days' : (/[?&]tab=recent/.test(location.search) ? 'recent' : 'today');
   var LAST = null;
 
   /* the identifier the write goes back through: the function's own opaque key when it
@@ -232,15 +247,7 @@ tr:last-child td{border-bottom:0}
     }).join('');
   }
 
-  function paint(data) {
-    var codes = (data && data.codes) || [];
-    var t = (data && data.totals) || {};
-    var today = codes.filter(function (c) { return (c.answersToday || 0) > 0; })
-      .sort(function (a, b) { return (b.answersToday || 0) - (a.answersToday || 0) || String(b.last_at).localeCompare(String(a.last_at)); });
-    var days = codes.filter(function (c) { return (c.answers14 || 0) > 0; })
-      .sort(function (a, b) { return (b.answers14 || 0) - (a.answers14 || 0) || String(b.last_at).localeCompare(String(a.last_at)); });
-
-    /* tap سمّي, type, save */
+  /* tap سمّي, type, save */
   document.addEventListener('click', function (e) {
     var b = e.target && e.target.closest ? e.target.closest('[data-name]') : null;
     if (b) {
@@ -271,11 +278,27 @@ tr:last-child td{border-bottom:0}
     }
   });
 
-  Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
+  function paint(data) {
+    var codes = (data && data.codes) || [];
+    var t = (data && data.totals) || {};
+    var today = codes.filter(function (c) { return (c.answersToday || 0) > 0; })
+      .sort(function (a, b) { return (b.answersToday || 0) - (a.answersToday || 0) || String(b.last_at).localeCompare(String(a.last_at)); });
+    var days = codes.filter(function (c) { return (c.answers14 || 0) > 0; })
+      .sort(function (a, b) { return (b.answers14 || 0) - (a.answers14 || 0) || String(b.last_at).localeCompare(String(a.last_at)); });
+
+    Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
       b.classList.toggle('on', b.getAttribute('data-tab') === TAB);
     });
 
-    if (TAB === 'today') {
+    var recent = codes.filter(function (c) { return !!c.last_at; })
+      .sort(function (a, b) { return String(b.last_at).localeCompare(String(a.last_at)); });
+
+    if (TAB === 'recent') {
+      $('sub').textContent = 'مرتبين بآخر نشاط · ' + (t.codes || 0) + ' كود';
+      $('rows').innerHTML = rowsHtml(recent, 'answers14') ||
+        '<tr><td colspan="5" class="empty">مفيش نشاط لسه.</td></tr>';
+      paintSubjects(data, recent);
+    } else if (TAB === 'today') {
       $('sub').textContent = 'من أول النهاردة (بتوقيت القاهرة) · ' + (t.today || 0) + ' سؤال من ' + (t.todayCodes || 0) + ' كود';
       $('rows').innerHTML = rowsHtml(today, 'answersToday') ||
         '<tr><td colspan="5" class="empty">مفيش نشاط النهاردة لسه.</td></tr>';
@@ -304,7 +327,11 @@ tr:last-child td{border-bottom:0}
     var key = TAB === 'today' ? 't' : 'w';
     var box = $('subjects');
     var secs = (data && data.sections) || [];
-    if (!secs.length) { box.hidden = true; return; }
+    /* the rows carry their own per-subject numbers, so the table stands even when
+       the function stops sending a sections block (v14 does) */
+    var hasRowSec = false;
+    (list || []).forEach(function (r) { if (r && r.sec && typeof r.sec === 'object') hasRowSec = true; });
+    if (!secs.length && !hasRowSec) { box.hidden = true; return; }
     box.hidden = false;
     $('subhint').textContent = (TAB === 'today'
       ? 'الرقم هو عدد الأسئلة اللي اتجاوبت النهاردة في المادة. '
@@ -328,8 +355,20 @@ tr:last-child td{border-bottom:0}
     var byId = {};
     secs.forEach(function (s) { byId[s.id] = s; });
     var cells = SECS.map(function (s) {
-      var o = byId[s[0]] || { t: 0, w: 0, okw: 0 };
-      var v = o[key] || 0, ok = TAB === 'today' ? (o.okt || 0) : (o.okw || 0);
+      var o = byId[s[0]];
+      var v, ok;
+      if (o) {
+        v = o[key] || 0; ok = TAB === 'today' ? (o.okt || 0) : (o.okw || 0);
+      } else {
+        /* no sections block: add the rows up instead */
+        v = 0; ok = 0;
+        (list || []).forEach(function (r) {
+          var c = r && r.sec && r.sec[s[0]];
+          if (!c) return;
+          v += (+c[key] || 0);
+          ok += TAB === 'today' ? (+c.okt || 0) : (+c.okw || 0);
+        });
+      }
       var pct = v ? Math.round((ok / v) * 100) : 0;
       return '<td class="sc">' + (v ? num(v) : '·') + (v ? '<span class="pct">' + pct + '%</span>' : '') + '</td>';
     }).join('');
@@ -380,6 +419,20 @@ tr:last-child td{border-bottom:0}
     data = data || { codes: [] };
     data.codes = collapse(data.codes);
     LAST = data;
+    /* the four numbers, each one counted from the rows that are on screen.
+       The payload has no test/study split, so the card shows what it does have. */
+    var cs = data.codes || [];
+    var ans = 0, today = 0, days = 0;
+    cs.forEach(function (r) {
+      ans += (+r.answers || +r.answers14 || 0);
+      if ((+r.answersToday || 0) > 0) today++;
+      if ((+r.answers14 || 0) > 0) days++;
+    });
+    if ($('stAns')) $('stAns').textContent = num(ans);
+    if ($('stCodes')) $('stCodes').textContent = num(cs.length);
+    if ($('stToday')) $('stToday').textContent = num(today);
+    if ($('stDays')) $('stDays').textContent = num(days);
+    if ($('stats')) $('stats').hidden = false;
     paint(LAST);
     $('gate').hidden = true;
     $('list').hidden = false;
