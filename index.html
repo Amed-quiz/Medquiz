@@ -13897,7 +13897,7 @@ html[data-theme="dark"] .dd-val{color:#cfd9ea}
    the question bank - and a paper or a room round in progress is never interrupted. */
 (function () {
   'use strict';
-  var BUILD = 'zms56-v84';
+  var BUILD = 'zms56-v85';
   var KEY = 'zms56.autotake';
   var busy = false, checking = false, btn = null;
 
@@ -16027,6 +16027,23 @@ html[data-theme="dark"] .dd-val{color:#cfd9ea}
       document.body.appendChild(b); b.click(); document.body.removeChild(b);
     } catch (e) {}
   }
+  /* a lesson id is not a lesson name: resolve it through the index in data.js.
+     Falls back to the old id-with-spaces only if the index does not know it, so a
+     new payload can never blank the card. */
+  function lessonName(id){
+    var sub=null, ch=null, se=null, bank=(window.MQ&&MQ.state&&MQ.state.bank)||{};
+    var subs=bank.subtopics||[], chs=bank.chapters||[], secs=bank.sections||[], i;
+    for(i=0;i<subs.length;i++) if(subs[i]&&subs[i].id===id){ sub=subs[i]; break; }
+    if(sub){
+      for(i=0;i<chs.length;i++) if(chs[i]&&chs[i].id===sub.chapter_id){ ch=chs[i]; break; }
+      if(ch) for(i=0;i<secs.length;i++) if(secs[i]&&secs[i].id===ch.section_id){ se=secs[i]; break; }
+    }
+    return {
+      n: sub && sub.name ? sub.name : String(id).replace(/-/g,' '),
+      sub: [ch&&ch.name, se&&se.name].filter(function(x){ return !!x; }).join(' · ')
+    };
+  }
+
   function todayPage(){
     var h=(location.hash||'').replace(/^#\/?/,'');
     var on=(h==='today');
@@ -16053,7 +16070,7 @@ html[data-theme="dark"] .dd-val{color:#cfd9ea}
           (em.items(tp.id)||[]).forEach(function(q){
             if(rows.length>=3) return;
             var id=q.subtopic_id; if(!id||seen[id]) return;
-            seen[id]=1; rows.push({n:String(id).replace(/-/g,' '),p:q.page_ref||''});
+            seen[id]=1; var nm=lessonName(id); rows.push({n:nm.n,s:nm.sub,p:q.page_ref||''});
           });
         });
       }
@@ -16070,8 +16087,15 @@ html[data-theme="dark"] .dd-val{color:#cfd9ea}
     if(rows.length){
       rows.forEach(function(r){
         var row=el('div','r36-trow');
-        row.appendChild(el('b','',r.n));
-        row.appendChild(el('span','',r.p));
+        var left=el('div','');
+        left.appendChild(el('b','',r.n));
+        if(r.s){
+          var sm=el('span','',r.s);
+          sm.style.cssText='display:block;color:var(--muted);font-size:.76rem;margin-top:2px;white-space:normal;line-height:1.35';
+          left.appendChild(sm);
+        }
+        row.appendChild(left);
+        if(r.p) row.appendChild(el('span','',r.p));
         c1.appendChild(row);
       });
     } else {
