@@ -7134,6 +7134,13 @@ MQ.boot();
     if (what === 'pick') {
       run.answers[run.items[run.i].id] = el.getAttribute('data-opt');
       if (MQ.markStudy && run.items[run.i].t === 'mcq') MQ.markStudy('mcq', run.items[run.i].id);
+      /* a test answer, marked on the wire: the "~" keeps it out of every count that
+         reads question ids, and "~T|" is what the server counts as a test answer.
+         Nothing else changes: the run's own store, the wrong queue and the answered
+         map are written exactly as before. */
+      try {
+        if (window.__MQ_LOG && run.items[run.i].t === 'mcq') window.__MQ_LOG('~T|' + run.items[run.i].id, null, null);
+      } catch (e) {}
       persistRun(true);
       rerender(true);
       return;
@@ -13922,7 +13929,7 @@ html[data-theme="dark"] .dd-val{color:#cfd9ea}
    the question bank - and a paper or a room round in progress is never interrupted. */
 (function () {
   'use strict';
-  var BUILD = 'zms56-v85';
+  var BUILD = 'zms56-v86';
   var KEY = 'zms56.autotake';
   var busy = false, checking = false, btn = null;
 
