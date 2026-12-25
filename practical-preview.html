@@ -20,146 +20,146 @@
    ============================================================ */
 window.PR_DATA = [
     {
-      id: 'cardio', title: 'CARDIO', sub: 'القلب', shape: 'torso',
+      id: 'cardio', title: 'CARDIO', sub: '', shape: 'torso',
       slides: [
         {
-          id: 'c1', cap: 'منظر أمامي للقلب',
+          id: 'c1', cap: 'Anterior view of the heart',
           markers: [
-            { x: 46, y: 48, label: 'القلب' },
-            { x: 58, y: 28, label: 'الأورطي' },
-            { x: 34, y: 34, label: 'الوريد الأجوف' }
+            { x: 46, y: 48, label: 'Heart' },
+            { x: 58, y: 28, label: 'Aorta' },
+            { x: 34, y: 34, label: 'Superior vena cava' }
           ],
           qs: [
-            { id: 'c1q1', q: 'الأورطي بيطلع من أنهي جزء في القلب؟', opts: ['البطين الشمال', 'الأذين اليمين', 'البطين اليمين'], a: 0 }
+            { id: 'c1q1', q: 'The aorta arises from which chamber of the heart?', opts: ['Left ventricle', 'Right atrium', 'Right ventricle'], a: 0 }
           ]
         },
         {
-          id: 'c2', cap: 'الأوعية الكبيرة',
+          id: 'c2', cap: 'Great vessels',
           markers: [
-            { x: 62, y: 28, label: 'الشريان الرئوي' },
-            { x: 30, y: 42, label: 'الأذين الشمال' }
+            { x: 62, y: 28, label: 'Pulmonary artery' },
+            { x: 30, y: 42, label: 'Left atrium' }
           ],
           qs: [
-            { id: 'c2q1', q: 'الشريان الرئوي بيوصّل الدم من القلب للرئتين؟', opts: ['أيوه', 'لأ'], a: 0 }
+            { id: 'c2q1', q: 'Does the pulmonary artery carry blood from the heart to the lungs?', opts: ['Yes', 'No'], a: 0 }
           ]
         }
       ]
     },
     {
-      id: 'chest', title: 'CHEST', sub: 'الصدر', shape: 'torso',
+      id: 'chest', title: 'CHEST', sub: '', shape: 'torso',
       slides: [
         {
-          id: 'ch1', cap: 'منظر أمامي للصدر',
+          id: 'ch1', cap: 'Anterior view of the chest',
           markers: [
-            { x: 50, y: 20, label: 'القص' },
-            { x: 28, y: 44, label: 'الرئة اليمين' },
-            { x: 72, y: 44, label: 'الرئة الشمال' },
-            { x: 50, y: 74, label: 'الحجاب الحاجز' }
+            { x: 50, y: 20, label: 'Sternum' },
+            { x: 28, y: 44, label: 'Right lung' },
+            { x: 72, y: 44, label: 'Left lung' },
+            { x: 50, y: 74, label: 'Diaphragm' }
           ],
           qs: [
-            { id: 'ch1q1', q: 'القص بيقع فين بالنسبة للرئتين؟', opts: ['بينهم في النص', 'تحت الرئتين', 'برّه الضلوع'], a: 0 }
+            { id: 'ch1q1', q: 'Where does the sternum sit in relation to the lungs?', opts: ['Between them in the midline', 'Below the lungs', 'Outside the ribs'], a: 0 }
           ]
         },
         {
-          id: 'ch2', cap: 'القصبة الهوائية والشعب',
+          id: 'ch2', cap: 'Trachea and main bronchi',
           markers: [
-            { x: 50, y: 28, label: 'القصبة الهوائية' },
-            { x: 58, y: 52, label: 'الشعبة اليمين' },
-            { x: 42, y: 52, label: 'الشعبة الشمال' }
+            { x: 50, y: 28, label: 'Trachea' },
+            { x: 58, y: 52, label: 'Right main bronchus' },
+            { x: 42, y: 52, label: 'Left main bronchus' }
           ],
           qs: [
-            { id: 'ch2q1', q: 'القصبة الهوائية بتقسم لكام شعبة أساسية؟', opts: ['اتنين', 'تلاتة', 'أربعة'], a: 0 }
+            { id: 'ch2q1', q: 'The trachea divides into how many main bronchi?', opts: ['Two', 'Three', 'Four'], a: 0 }
           ]
         }
       ]
     },
     {
-      id: 'git', title: 'GIT', sub: 'الجهاز الهضمي', shape: 'abdomen',
+      id: 'git', title: 'GIT', sub: '', shape: 'abdomen',
       slides: [
         {
-          id: 'g1', cap: 'المعدة والأمعاء',
+          id: 'g1', cap: 'Stomach and bowel',
           markers: [
-            { x: 40, y: 30, label: 'المعدة' },
-            { x: 50, y: 58, label: 'الأمعاء الدقيقة' },
-            { x: 64, y: 74, label: 'القولون' }
+            { x: 40, y: 30, label: 'Stomach' },
+            { x: 50, y: 58, label: 'Small intestine' },
+            { x: 64, y: 74, label: 'Colon' }
           ],
           qs: [
-            { id: 'g1q1', q: 'الأمعاء الدقيقة بتيجي قبل القولون في مسار الهضم؟', opts: ['أيوه', 'لأ'], a: 0 }
+            { id: 'g1q1', q: 'Does the small intestine come before the colon in the digestive path?', opts: ['Yes', 'No'], a: 0 }
           ]
         }
       ]
     },
     {
-      id: 'hep', title: 'HEPATOLOGY', sub: 'الكبد', shape: 'abdomen',
+      id: 'hep', title: 'HEPATOLOGY', sub: '', shape: 'abdomen',
       slides: [
         {
-          id: 'hp1', cap: 'الكبد والمرارة',
+          id: 'hp1', cap: 'Liver and gallbladder',
           markers: [
-            { x: 38, y: 34, label: 'الكبد' },
-            { x: 60, y: 46, label: 'المرارة' },
-            { x: 52, y: 62, label: 'القناة الصفراوية' }
+            { x: 38, y: 34, label: 'Liver' },
+            { x: 60, y: 46, label: 'Gallbladder' },
+            { x: 52, y: 62, label: 'Bile duct' }
           ],
           qs: [
-            { id: 'hp1q1', q: 'المرارة بتخزّن العصارة الصفراوية؟', opts: ['أيوه', 'لأ'], a: 0 }
+            { id: 'hp1q1', q: 'Does the gallbladder store bile?', opts: ['Yes', 'No'], a: 0 }
           ]
         }
       ]
     },
     {
-      id: 'prev', title: 'PREVENTION', sub: 'الوقاية', shape: 'cells',
+      id: 'prev', title: 'PREVENTION', sub: '', shape: 'cells',
       slides: [
         {
-          id: 'pv1', cap: 'خطوات الوقاية',
+          id: 'pv1', cap: 'Steps of prevention',
           markers: [
-            { x: 34, y: 38, label: 'التطعيم' },
-            { x: 60, y: 36, label: 'الفحص الدوري' },
-            { x: 48, y: 66, label: 'نمط الحياة' }
+            { x: 34, y: 38, label: 'Vaccination' },
+            { x: 60, y: 36, label: 'Screening' },
+            { x: 48, y: 66, label: 'Lifestyle' }
           ],
           qs: [
-            { id: 'pv1q1', q: 'الفحص الدوري بيساعد إن المرض يتكتشف بدري؟', opts: ['أيوه', 'لأ'], a: 0 }
+            { id: 'pv1q1', q: 'Does routine screening help detect disease earlier?', opts: ['Yes', 'No'], a: 0 }
           ]
         }
       ]
     },
     {
-      id: 'radio', title: 'RADIOLOGY', sub: 'الأشعة', shape: 'cells',
+      id: 'radio', title: 'RADIOLOGY', sub: '', shape: 'cells',
       slides: [
         {
-          id: 'rd1', cap: 'أنواع التصوير',
+          id: 'rd1', cap: 'Imaging modalities',
           markers: [
-            { x: 30, y: 40, label: 'أشعة سينية' },
-            { x: 56, y: 32, label: 'أشعة مقطعية' },
-            { x: 62, y: 66, label: 'موجات صوتية' }
+            { x: 30, y: 40, label: 'X-ray' },
+            { x: 56, y: 32, label: 'CT scan' },
+            { x: 62, y: 66, label: 'Ultrasound' }
           ],
           qs: [
-            { id: 'rd1q1', q: 'الأشعة المقطعية بتدي صور مقطعية للجسم؟', opts: ['أيوه', 'لأ'], a: 0 }
+            { id: 'rd1q1', q: 'Does a CT scan give cross-sectional images of the body?', opts: ['Yes', 'No'], a: 0 }
           ]
         }
       ]
     },
     {
-      id: 'paeds', title: 'Paediatric', sub: 'أطفال', shape: 'torso',
+      id: 'paeds', title: 'Paediatric', sub: '', shape: 'torso',
       slides: [
         {
-          id: 'p1', cap: 'مخطط النمو',
+          id: 'p1', cap: 'Growth chart',
           markers: [
-            { x: 34, y: 40, label: 'الوزن' },
-            { x: 50, y: 40, label: 'الطول' },
-            { x: 66, y: 40, label: 'محيط الرأس' }
+            { x: 34, y: 40, label: 'Weight' },
+            { x: 50, y: 40, label: 'Length' },
+            { x: 66, y: 40, label: 'Head circumference' }
           ],
           qs: [
-            { id: 'p1q1', q: 'الوزن والطول ومحيط الرأس بيتقاسوا مع بعض في المتابعة؟', opts: ['أيوه', 'لأ'], a: 0 }
+            { id: 'p1q1', q: 'Are weight, length and head circumference measured together at follow-up?', opts: ['Yes', 'No'], a: 0 }
           ]
         },
         {
-          id: 'p2', cap: 'التطور الحركي',
+          id: 'p2', cap: 'Motor development',
           markers: [
-            { x: 38, y: 44, label: 'الجلوس' },
-            { x: 54, y: 56, label: 'الحبو' },
-            { x: 64, y: 70, label: 'المشي' }
+            { x: 38, y: 44, label: 'Sitting' },
+            { x: 54, y: 56, label: 'Crawling' },
+            { x: 64, y: 70, label: 'Walking' }
           ],
           qs: [
-            { id: 'p2q1', q: 'التطور الحركي بيتابع حسب سن الطفل؟', opts: ['أيوه', 'لأ'], a: 0 }
+            { id: 'p2q1', q: 'Is motor development assessed against the age of the child?', opts: ['Yes', 'No'], a: 0 }
           ]
         }
       ]
@@ -201,6 +201,7 @@ a{color:inherit;text-decoration:none}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow);padding:16px;margin-top:14px}
 h1{font-size:1.15rem;margin:16px 0 4px}
 .hint{color:var(--muted);font-size:.82rem;line-height:1.6;margin:0}
+.en{direction:ltr;text-align:left;unicode-bidi:plaintext}
 .btn{border:1px solid var(--line);background:var(--raised);color:var(--ink);border-radius:11px;padding:10px 14px;font:inherit;font-size:.85rem;cursor:pointer}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 .btn.sm{padding:7px 11px;font-size:.78rem}
@@ -236,6 +237,8 @@ h1{font-size:1.15rem;margin:16px 0 4px}
 .pager{display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:8px}
 .count{font-size:.78rem;color:var(--muted)}
 .done{font-size:.74rem;color:var(--ok);border:1px solid var(--ok);border-radius:99px;padding:3px 9px}
+.opt.en{direction:ltr;text-align:left}
+.stem.en{direction:ltr;text-align:left}
 </style>
 </head>
 <body>
@@ -363,13 +366,13 @@ h1{font-size:1.15rem;margin:16px 0 4px}
     var st = tdb(t.id).slides[s.id] || { answers: {} };
     var h = '<div class="row" style="margin-top:14px"><button class="btn sm" data-back="1">رجوع للتوبيكات</button>' +
             '<div class="grow"></div><span class="count">صورة ' + (ui.si + 1) + ' من ' + t.slides.length + '</span></div>';
-    h += '<h1>' + t.title + '</h1><p class="hint">' + s.cap + '</p>';
+    h += '<h1>' + t.title + '</h1><p class="hint en">' + s.cap + '</p>';
     h += '<section class="panel">';
     h += '<div class="figbox' + (ui.zoom ? ' zoom' : '') + '"><div class="fig" id="fig">' + svgFor(t.shape);
     s.markers.forEach(function (m, i) {
       var on = ui.open[s.id + ':' + i];
       h += '<button type="button" class="mk' + (on ? ' on' : '') + '" data-mk="' + i + '" style="left:' + m.x + '%;top:' + m.y + '%">' + (i + 1) + '</button>';
-      if (on) h += '<span class="lbl" style="left:' + m.x + '%;top:' + (m.y - 9) + '%">' + m.label + '</span>';
+      if (on) h += '<span class="lbl en" style="left:' + m.x + '%;top:' + (m.y - 9) + '%">' + m.label + '</span>';
     });
     h += '<span class="placeholder-note">صورة مؤقتة</span></div></div>';
     h += '<div class="row" style="margin-top:12px">' +
@@ -380,14 +383,14 @@ h1{font-size:1.15rem;margin:16px 0 4px}
     h += '<div class="q"><p class="stem" style="font-weight:600">أسئلة على الصورة</p>';
     s.qs.forEach(function (q, qi) {
       var picked = st.answers[q.id];
-      h += '<div class="q"><p class="stem">' + (qi + 1) + '. ' + q.q + '</p>';
+      h += '<div class="q"><p class="stem en">' + (qi + 1) + '. ' + q.q + '</p>';
       q.opts.forEach(function (o, oi) {
         var cls = 'opt';
         if (typeof picked === 'number') {
           if (oi === q.a) cls += ' right';
           else if (oi === picked) cls += ' wrong';
         }
-        h += '<button type="button" class="' + cls + '" data-q="' + q.id + '" data-o="' + oi + '"' + (typeof picked === 'number' ? ' disabled' : '') + '>' + o + '</button>';
+        h += '<button type="button" class="' + cls + ' en" data-q="' + q.id + '" data-o="' + oi + '"' + (typeof picked === 'number' ? ' disabled' : '') + '>' + o + '</button>';
       });
       h += '</div>';
     });
