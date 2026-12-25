@@ -7455,7 +7455,7 @@ MQ.boot();
     h += '<div class="panel"><div class="panel-head"><h3>Site stats</h3></div>';
     h += '<div id="mqstats"><p class="hint">Loading the counters…</p></div>';
     h += '<div class="btn-row" style="margin-top:14px"><button class="btn btn-outline" id="mqstatsRefresh">Refresh</button></div>';
-    h += '<p class="hint" style="margin-top:12px">الأرقام دي من قاعدة البيانات عن طريق كود الطالب: مفيش اسم ولا رقم ولا إيميل.</p>';
+    h += '<p class="hint" style="margin-top:12px">الأرقام دي من قاعدة البيانات عن طريق كود الطالب: مفيش إيميل ولا رقم تليفون، والاسم هو اللي الطالب بيكتبه بنفسه.</p>';
     h += '</div>';
     return h;
   }
@@ -9317,7 +9317,7 @@ MQ.boot();
     d.style.cssText = 'position:fixed;inset:0;background:rgba(12,20,38,.55);z-index:99999;display:flex;align-items:center;justify-content:center;padding:18px';
     d.innerHTML = '<div style="background:#fff;border-radius:18px;padding:22px 18px;max-width:360px;width:100%;box-shadow:0 20px 50px rgba(0,0,0,.3);text-align:center;color:#12306b">' +
       '<h2 style="margin:0 0 6px;font-size:1.15rem">ده كودك على الموقع</h2>' +
-      '<p style="margin:0 0 14px;font-size:.88rem;line-height:1.6;color:#5b6b86">مفيش اسم ولا رقم ولا إيميل. الكود بيتبعت مع كل إجابة، عشان إجاباتك تتحسب مرة واحدة حتى لو فتحت من أكتر من جهاز.</p>' +
+      '<p style="margin:0 0 14px;font-size:.88rem;line-height:1.6;color:#5b6b86">الكود بيتبعت مع كل إجابة، عشان إجاباتك تتحسب مرة واحدة حتى لو فتحت من أكتر من جهاز.</p>' +
       '<div style="font-family:ui-monospace,monospace;font-size:1.4rem;font-weight:700;letter-spacing:2px;background:#eef3fb;border:1px dashed #9db4d8;border-radius:12px;padding:14px">' + esc(code) + '</div>' +
       '<p style="margin:12px 0 16px;font-size:.76rem;line-height:1.5;color:#8b98ad">احفظه. تقدمك كله بيتحفظ باسم الكود ده، فلو دخلت من جهاز تاني بنفس الكود هيرجع. لو مسحت بيانات المتصفح بيتغيّر الكود، فاحتفظ بالكود ده.</p>' +
       '<button class="btn btn-primary btn-block" data-cact="ok">تمام، ابدأ</button>' +
@@ -9413,6 +9413,7 @@ MQ.boot();
     if (store.name || store.skip || app.querySelector('.mq-namecard')) return;
     var r = S.route || [];
     var show = false;
+    if (!r.length) show = true;
     if (r[0] === 'quiz' && S.quiz && S.quiz.answers && S.quiz.answers.some(function (a) { return !!a; })) show = true;
     if (r[0] === 'session' && r[1] === 'run' && run && run.ans.some(function (a) { return !!a; })) show = true;
     if (!show) return;
@@ -9420,7 +9421,7 @@ MQ.boot();
     box.innerHTML = '<section class="panel mq-namecard" dir="rtl">' +
       '<button type="button" class="mq-x" data-sact="name-skip" aria-label="إغلاق">✕</button>' +
       '<h3 style="margin:0 0 4px">اسمك إيه؟</h3>' +
-      '<p class="hint" style="margin:0 0 12px">هيتحفظ على الجهاز ده بس، مفيش إيميل ولا باسورد.</p>' +
+      '<p class="hint" style="margin:0 0 12px">بيستخدم للمتابعة بس. مفيش إيميل ولا باسورد.</p>' +
       '<div class="mq-nameform"><input type="text" id="mqName" maxlength="24" placeholder="اكتب اسمك" autocomplete="off" enterkeyhint="done">' +
       '<button type="button" class="btn btn-primary btn-sm" data-sact="name-save">حفظ</button>' +
       '<button type="button" class="btn btn-ghost btn-sm" data-sact="name-skip">تخطي</button></div>' +
@@ -11231,6 +11232,7 @@ function c(){var c7=['tu5dCM4','x19nuv9iqvi','vNvOsfy','CwTOywK','Aw5PBwfS','uev
 .mq-ann-v p.mq-ann-t{margin:0}
 .mq-ann-ql{display:block;font-family:var(--sans);font-size:.72rem;font-weight:700;line-height:1.4;color:var(--muted);text-align:center;margin:0 0 6px}
 .mq-ann-go{width:100%}
+.mq-ann-nov .mq-ann-go{margin-top:16px}
 .mp-cf-wrap{display:inline-block;line-height:0;vertical-align:-3px;margin-inline-start:9px}
 html[data-theme="dark"] .mq-ann-card{background:var(--card);border-color:var(--line)}
 html[data-theme="dark"] .mq-ann-x{background:#1b2537;color:#dfe8f7}
@@ -11265,13 +11267,69 @@ html.mq-ann-open .tg-fab{opacity:0;pointer-events:none}
   var CTA   = 'يلا نبدأ';
   var CLOSE_LABEL = 'إغلاق الرسالة';
 
+  /* the second and third opens carry the channel message instead */
+  var TITLE2 = 'تابعنا على تلجرام';
+  var BODY2  = 'كل جديد في بنك الأسئلة والتحديثات بيوصل على القناة. انضم عشان متفوّتش حاجة.';
+  var CTA2   = 'افتح القناة';
+  var CHANNEL = 'https://t.me/MedQuiz0';
+  function messageFor(n) {
+    if (n <= 0) return { title: TITLE, body: BODY, cta: CTA, channel: null };
+    return { title: TITLE2, body: BODY2, cta: CTA2, channel: CHANNEL };
+  }
+
   var LS_KEY = 'medquiz.announce.endmodule.v2';   /* same local storage the app already uses */
   var TARGET = '#/end';
 
   var host = null, parts = null, shown = false, pushed = false, lastFocus = null;
 
-  function seen() { try { return localStorage.getItem(LS_KEY) === '1'; } catch (e) { return true; } }
-  function remember() { try { localStorage.setItem(LS_KEY, '1'); } catch (e) {} }
+  /* Show it on the first three opens of the site, then never again.
+     A count, not a flag: it lives in localStorage and in a first-party cookie,
+     and the larger of the two wins, because Telegram's in-app browser and some
+     private modes drop localStorage between opens while keeping cookies.
+     A session marker stops the same open from counting twice when the page
+     reloads mid-way (the boot / bank-version reload). */
+  var NKEY = LS_KEY + '.count';
+  var CKEY = 'mq_ann_endmodule_n2';
+  var LIMIT = 3;
+
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  function ssGet(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
+  function ssSet(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }
+  function ckGet() {
+    try {
+      var m = document.cookie.match(/(?:^|; )mq_ann_endmodule_n2=(\d+)/);
+      return m ? parseInt(m[1], 10) : 0;
+    } catch (e) { return 0; }
+  }
+  function ckSet(n) {
+    try {
+      var d = new Date(Date.now() + 31536000000).toUTCString();
+      document.cookie = CKEY + '=' + n + '; expires=' + d + '; path=/; SameSite=Lax';
+    } catch (e) {}
+  }
+  function countSeen() {
+    var a = parseInt(lsGet(NKEY) || '0', 10);
+    if (!(a >= 0)) a = 0;
+    var b = ckGet();
+    return a > b ? a : b;
+  }
+  function storageWorks() {
+    try { localStorage.setItem('medquiz.announce.probe', '1'); localStorage.removeItem('medquiz.announce.probe'); return true; }
+    catch (e) { return false; }
+  }
+  function allowed() {
+    if (ssGet(LS_KEY + '.open') === '1') return false;   /* already shown this open */
+    if (!storageWorks()) return true;                    /* no storage: today's behaviour */
+    return countSeen() < LIMIT;
+  }
+  function markShown() {
+    ssSet(LS_KEY + '.open', '1');
+    var n = countSeen() + 1;
+    lsSet(NKEY, String(n));
+    ckSet(n);
+    lsSet(LS_KEY, '1');   /* the old flag, kept for anything that still reads it */
+  }
 
   function place() {
     if (!host) return;
@@ -11280,9 +11338,10 @@ html.mq-ann-open .tg-fab{opacity:0;pointer-events:none}
     host.style.top = Math.max(0, top) + 'px';
   }
 
-  function build() {
+  function build(msg) {
+    msg = msg || messageFor(0);
     var wrap = document.createElement('div');
-    wrap.className = 'mq-ann';
+    wrap.className = 'mq-ann' + (msg.channel ? ' mq-ann-nov' : '');
     wrap.id = 'mqAnn';
     wrap.setAttribute('dir', 'rtl');
     wrap.setAttribute('role', 'dialog');
@@ -11309,7 +11368,7 @@ html.mq-ann-open .tg-fab{opacity:0;pointer-events:none}
       '<circle fill="#e2a03c" cx="17.4" cy="7.6" r="2.2"/>' +
       '<circle fill="#c8791f" cx="21.2" cy="12.6" r="1.7"/>' +
       '<circle fill="#f2cf8a" cx="20.2" cy="3.8" r="1.5"/></svg>';
-    h.textContent = TITLE;
+    h.textContent = msg.title;
     var cf = document.createElement('span');
     cf.className = 'mp-cf-wrap';
     cf.setAttribute('aria-hidden', 'true');
@@ -11319,7 +11378,7 @@ html.mq-ann-open .tg-fab{opacity:0;pointer-events:none}
     var p = document.createElement('p');
     p.className = 'mq-ann-b';
     p.id = 'mqAnnBody';
-    p.textContent = BODY;
+    p.textContent = msg.body;
 
     var q = document.createElement('div');
     q.className = 'mq-ann-v';
@@ -11334,28 +11393,37 @@ html.mq-ann-open .tg-fab{opacity:0;pointer-events:none}
     var go = document.createElement('button');
     go.type = 'button';
     go.className = 'btn btn-primary mq-ann-go';
-    go.textContent = CTA;
+    go.textContent = msg.cta;
 
-    card.appendChild(x); card.appendChild(h); card.appendChild(p); card.appendChild(q); card.appendChild(go);
+    card.appendChild(x); card.appendChild(h); card.appendChild(p); if (!msg.channel) card.appendChild(q); card.appendChild(go);
     wrap.appendChild(card);
     return { wrap: wrap, card: card, close: x, go: go };
   }
 
   function show() {
-    if (shown || seen() || !document.body) return;
+    if (shown || !allowed() || !document.body) return;
     if (document.querySelector('.mq-boot')) return;   /* the bank is still loading */
-    parts = build();
+    var msg = messageFor(countSeen());
+    parts = build(msg);
     host = parts.wrap;
     document.body.appendChild(host);
     place();
     shown = true;
-    remember();                                        /* one showing per device */
+    markShown();                                       /* counts this open, once */
     lastFocus = document.activeElement;
     document.body.style.overflow = 'hidden';
     document.documentElement.classList.add('mq-ann-open');
     try { history.pushState({ mqAnn: 1 }, ''); pushed = true; } catch (e) { pushed = false; }
     parts.close.addEventListener('click', function (e) { e.preventDefault(); dismiss(false, 'local'); });
-    parts.go.addEventListener('click', function (e) { e.preventDefault(); dismiss(true, 'nav'); });
+    parts.go.addEventListener('click', function (e) {
+      e.preventDefault();
+      if (msg.channel) {
+        try { window.open(msg.channel, '_blank', 'noopener'); } catch (err) {}
+        dismiss(false, 'local');
+        return;
+      }
+      dismiss(true, 'nav');
+    });
     try { parts.card.focus({ preventScroll: true }); } catch (e) { parts.card.focus(); }
     requestAnimationFrame(function () { if (host) host.classList.add('on'); });
   }
@@ -11365,7 +11433,6 @@ html.mq-ann-open .tg-fab{opacity:0;pointer-events:none}
   function dismiss(goToEnd, how) {
     if (!shown || !host) return;
     shown = false;
-    remember();
     var node = host;
     host = null;
     document.body.style.overflow = '';
@@ -11403,7 +11470,7 @@ html.mq-ann-open .tg-fab{opacity:0;pointer-events:none}
   }
 
   function afterRender() {
-    if (shown || seen()) return;
+    if (shown || !allowed()) return;
     if (blocked()) { watchCodeCard(); return; }
     show();
   }
@@ -11412,7 +11479,7 @@ html.mq-ann-open .tg-fab{opacity:0;pointer-events:none}
   function watchCodeCard() {
     if (observer || !document.body || typeof MutationObserver === 'undefined') return;
     observer = new MutationObserver(function () {
-      if (shown || seen()) { observer.disconnect(); observer = null; return; }
+      if (shown || !allowed()) { observer.disconnect(); observer = null; return; }
       if (!blocked()) { try { show(); } catch (e) {} }
     });
     observer.observe(document.body, { childList: true });
@@ -13625,7 +13692,7 @@ html[data-theme="dark"] #app .panel,html[data-theme="dark"] #app .card{backgroun
    the question bank - and a paper or a room round in progress is never interrupted. */
 (function () {
   'use strict';
-  var BUILD = 'zms56-v65';
+  var BUILD = 'zms56-v71';
   var KEY = 'zms56.autotake';
   var busy = false, checking = false, btn = null;
 
@@ -14748,7 +14815,7 @@ html[data-theme="dark"] #app .panel,html[data-theme="dark"] #app .card{backgroun
       if(hiWord) hiWord.style.setProperty('color','#4f9bfb','important');
       var tones=el('div','r36-htones','<i></i><i></i><i></i>');
       var p=el('p','r36-hsub',tipTxt);
-      var pill=el('div','r36-hpill','No name, no email. Just your code.');
+      var pill=el('div','r36-hpill','Your code carries your answers.');
       var btns=el('div','r36-hbtns');
       var b1=el('button','r36-b1','Start studying'+sv('chev')); b1.type='button'; b1.setAttribute('data-go','#/start');
       var b2=el('button','r36-b2','Weak points'); b2.type='button'; b2.setAttribute('data-go','#/end/paed/stats');
@@ -15415,7 +15482,7 @@ html[data-theme="dark"] #app .panel,html[data-theme="dark"] #app .card{backgroun
     r1.appendChild(el('span','r36-pk','Your code'));
     r1.appendChild(el('span','r36-pv r36-code',code||'—'));
     c1.appendChild(r1);
-    c1.appendChild(el('p','r36-pnote','Every answer is saved under this code, on any device. No name, no email, nothing else is kept.'));
+    c1.appendChild(el('p','r36-pnote','Every answer is saved under this code, on any device. No email, no phone, nothing else is needed.'));
     sec.appendChild(c1);
     var c2=el('div','r36-pcard');
     var r2=el('div','r36-prow'); r2.appendChild(el('span','r36-pk','Day streak')); r2.appendChild(el('span','r36-pv',streak)); c2.appendChild(r2);
