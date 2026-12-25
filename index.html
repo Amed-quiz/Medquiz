@@ -13892,7 +13892,7 @@ html[data-theme="dark"] .dd-val{color:#cfd9ea}
    the question bank - and a paper or a room round in progress is never interrupted. */
 (function () {
   'use strict';
-  var BUILD = 'zms56-v80';
+  var BUILD = 'zms56-v81';
   var KEY = 'zms56.autotake';
   var busy = false, checking = false, btn = null;
 
@@ -15144,7 +15144,8 @@ html[data-theme="dark"] .dd-val{color:#cfd9ea}
       if(hiWord) hiWord.style.setProperty('color','#4f9bfb','important');
       var tones=el('div','r36-htones','<i></i><i></i><i></i>');
       var p=el('p','r36-hsub',tipTxt);
-      var pill=el('div','r36-hpill','Your code carries your answers.');
+      var pill=el('button','r36-hpill r36-hpillbtn','نصائح للاستعداد للاختبار');
+      pill.type='button'; pill.setAttribute('data-tips','1');
       var btns=el('div','r36-hbtns');
       var b1=el('button','r36-b1','Start studying'+sv('chev')); b1.type='button'; b1.setAttribute('data-go','#/start');
       var b2=el('button','r36-b2','Weak points'); b2.type='button'; b2.setAttribute('data-go','#/end/paed/stats');
@@ -16696,6 +16697,119 @@ html[data-theme="dark"] .dd-val{color:#cfd9ea}
 })();
 
 
+</script>
+<style>
+/* ---- tips button on the hero and the tips sheet (from v75) ---- */
+.r36-hpillbtn{font:inherit;font-size:.74rem;font-weight:650;border:1px solid rgba(15,36,77,.16);cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.22);text-align:right;max-width:100%;white-space:nowrap}
+.r36-hpillbtn:hover{background:#eef3fb;border-color:rgba(15,36,77,.3)}
+.r36-hpillbtn:active{transform:translateY(1px)}
+@media (max-width:379px){.r36-hpillbtn{font-size:.66rem;padding:6px 11px}}
+@media (min-width:391px){.r36-hpillbtn{font-size:.78rem;padding:8px 15px}}
+html[data-theme="dark"] .r36-hpillbtn{border-color:rgba(255,255,255,.22)}
+html[data-theme="dark"] .r36-hpillbtn:hover{background:#1a1a1e;border-color:rgba(255,255,255,.34)}
+.mq-tips{margin:2px 0 16px;padding:0;list-style:none;counter-reset:t}
+.mq-tips li{position:relative;padding:0 27px 0 0;margin:0 0 10px;font-size:.88rem;line-height:1.65;color:var(--ink)}
+.mq-tips li:before{counter-increment:t;content:counter(t,arabic-indic);position:absolute;right:0;top:2px;width:19px;height:19px;border-radius:50%;background:#eef3fb;color:#12306b;font-size:.68rem;font-weight:700;display:flex;align-items:center;justify-content:center}
+html[data-theme="dark"] .mq-tips li:before{background:#1a1a1e;color:#ededf0}
+/* the sheet must sit over the bottom tab bar (9997) so its close button stays reachable */
+#mqTips{z-index:9998}
+</style>
+<script>
+/* ============================================================
+   نصائح للاستعداد للاختبار: زر على الهيرو بيفتح شيت بنفس شكل شيت الاند موديول.
+   ============================================================ */
+(function () {
+  'use strict';
+  var TITLE = 'نصائح للاستعداد للاختبار';
+  var INTRO = 'خطة صغيرة من دلوقتي لحد الامتحان، مش كلام تحفيز.';
+  var TIPS = [
+    'ابدأ بالقرآن قبل المذاكرة، ولو صفحة واحدة.',
+    'ذاكر كل موضوع كويس، وأول ما تخلصه ادخل على القسم بتاعه وحل، عشان المعلومة تثبت.',
+    'في المراجعة استخدم المايند ماب، مراجعة سريعة ومش بتاخد وقت.',
+    'راجع الأرقام وجرعات الأدوية من الخانة اللي في Rapid review.',
+    'بعد ما تخلص المذاكرة خش على قسم الاند موديول وحل الأسئلة اللي فيه.',
+    'في الحل ابدأ بالسنين السابقة، بعدها الـ AI، بعدها كتاب القسم.',
+    'كل سؤال غلطت فيه ارجع له بعد يومين، ولو غلطت فيه تاني يبقى ده اللي محتاج ترجع تذاكره من الأول — والـ Weak points بتجمعهم لك.'
+  ];
+  var host = null, lastFocus = null;
+
+  function close() {
+    if (!host) return;
+    host.parentNode.removeChild(host);
+    host = null;
+    document.body.style.overflow = '';
+    document.documentElement.classList.remove('mq-ann-open');
+    if (lastFocus && lastFocus.focus) { try { lastFocus.focus(); } catch (e) {} }
+  }
+
+  function open() {
+    if (host || !document.body) return;
+    var wrap = document.createElement('div');
+    wrap.className = 'mq-ann';
+    wrap.id = 'mqTips';
+    wrap.setAttribute('dir', 'rtl');
+    wrap.setAttribute('role', 'dialog');
+    wrap.setAttribute('aria-modal', 'true');
+    wrap.setAttribute('aria-labelledby', 'mqTipsTitle');
+
+    var card = document.createElement('div');
+    card.className = 'mq-ann-card';
+    card.tabIndex = -1;
+
+    var x = document.createElement('button');
+    x.type = 'button';
+    x.className = 'mq-ann-x';
+    x.setAttribute('aria-label', 'إغلاق');
+    x.innerHTML = '&times;';
+    x.addEventListener('click', close);
+
+    var h = document.createElement('h2');
+    h.className = 'mq-ann-h';
+    h.id = 'mqTipsTitle';
+    h.textContent = TITLE;
+
+    var p = document.createElement('p');
+    p.className = 'mq-ann-b';
+    p.textContent = INTRO;
+
+    var ul = document.createElement('ol');
+    ul.className = 'mq-tips';
+    TIPS.forEach(function (t) {
+      var li = document.createElement('li');
+      li.textContent = t;
+      ul.appendChild(li);
+    });
+
+    var go = document.createElement('button');
+    go.type = 'button';
+    go.className = 'btn btn-primary mq-ann-go';
+    go.textContent = 'تمام';
+    go.addEventListener('click', close);
+
+    card.appendChild(x); card.appendChild(h); card.appendChild(p); card.appendChild(ul); card.appendChild(go);
+    wrap.appendChild(card);
+    wrap.addEventListener('click', function (e) { if (e.target === wrap) close(); });
+
+    lastFocus = document.activeElement;
+    document.body.appendChild(wrap);
+    requestAnimationFrame(function () { wrap.classList.add('on'); });
+    host = wrap;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.classList.add('mq-ann-open');
+    try { card.focus(); } catch (e) {}
+  }
+
+  document.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest ? e.target.closest('[data-tips]') : null;
+    if (!t) return;
+    e.preventDefault();
+    open();
+  }, true);
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' || e.key === 'Esc') close();
+  });
+})();
 </script>
 </body>
 
