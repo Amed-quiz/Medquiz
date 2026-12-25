@@ -57,6 +57,12 @@ tr:last-child td{border-bottom:0}
 .empty{text-align:center;color:var(--muted);padding:22px 0;font-size:.86rem}
 .bar2{display:flex;align-items:center;gap:8px;margin:0 0 10px}
 .bar2 .sp{flex:1}
+.namebtn{background:none;border:0;font:inherit;font-size:.82rem;font-weight:700;color:#1b4c93;cursor:pointer;padding:2px 4px;text-decoration:underline;text-underline-offset:2px}
+.namebtn:hover{color:#0f244d}
+.nameform{display:flex;gap:6px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+.nameform input{font:inherit;font-size:.86rem;padding:6px 9px;border:1px solid var(--line);border-radius:9px;min-width:120px;text-align:right;background:#fff;color:var(--ink)}
+.nameform .btn{padding:6px 12px;font-size:.8rem}
+.nameerr{font-size:.74rem;color:var(--bad);margin-top:4px}
 .err{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:var(--bad-bg);color:var(--bad);font-size:.83rem}
 .subj td,.subj th{padding:9px 4px}
 .subj th.sc,.subj td.sc{text-align:center;font-variant-numeric:tabular-nums;width:52px}
@@ -184,12 +190,42 @@ tr:last-child td{border-bottom:0}
   var TAB = /[?&]tab=days/.test(location.search) ? 'days' : 'today';
   var LAST = null;
 
+  /* the identifier the write goes back through: the function's own opaque key when it
+     sends one, else the full code if it does, else the masked hint (last resort) */
+  function rowKey(r) {
+    return String((r && (r.k || r.code || r.hint)) || '');
+  }
+
+  /* ---------------- naming a code from the table ----------------
+     The browser never writes zms_names. It asks the admin function, which holds the
+     service key and the same token guard as the read. */
+  function saveName(id, name, done) {
+    var t = null;
+    try { t = localStorage.getItem(LS_TOKEN); } catch (e) {}
+    fetch(ENDPOINT, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'name', token: t, key: id, name: name })
+    }).then(function (r) {
+      return r.json().then(function (j) { return { status: r.status, body: j }; });
+    }).then(function (res) {
+      if (res.status === 200 && (!res.body || res.body.ok !== false)) { done(null); return; }
+      done(res.body && res.body.error ? String(res.body.error) : 'مش عارف أحفظ الاسم دلوقتي');
+    })['catch'](function () { done('مش متصل'); });
+  }
+
+  function applyName(id, name) {
+    if (!LAST || !LAST.codes) return;
+    LAST.codes.forEach(function (r) { if (rowKey(r) === id) r.name = name; });
+    paint(LAST);
+  }
+
   function rowsHtml(list, key) {
     return list.map(function (r, i) {
       return '<tr>' +
         '<td class="rank' + (i < 3 ? ' top' : '') + '">' + (i + 1) + '</td>' +
         '<td><div class="who"><span class="cd">' + maskCode(r.hint) + '</span></div></td>' +
-        '<td class="nm' + (r.name ? '' : ' none') + '" dir="auto">' + (r.name ? nmCell(r.name) : 'مفيش اسم') + '</td>' +
+        '<td class="nm' + (r.name ? '' : ' none') + '" dir="auto">' + (r.name ? nmCell(r.name) : '<button type="button" class="namebtn" data-name="' + nmCell(rowKey(r)) + '">سمّي</button>') + '</td>' +
         '<td class="num">' + (r[key] || 0) + '</td>' +
         '<td class="seen">' + ago(r.last_at) + '</td>' +
         '</tr>';
@@ -204,7 +240,38 @@ tr:last-child td{border-bottom:0}
     var days = codes.filter(function (c) { return (c.answers14 || 0) > 0; })
       .sort(function (a, b) { return (b.answers14 || 0) - (a.answers14 || 0) || String(b.last_at).localeCompare(String(a.last_at)); });
 
-    Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
+    /* tap سمّي, type, save */
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('[data-name]') : null;
+    if (b) {
+      e.preventDefault();
+      var id = b.getAttribute('data-name');
+      var cell = b.parentNode;
+      cell.innerHTML = '<div class="nameform"><input type="text" maxlength="24" autocomplete="off" placeholder="اكتب الاسم"><button type="button" class="btn" data-save="1">حفظ</button><button type="button" class="btn outline" data-cancel="1">إلغاء</button></div><div class="nameerr" hidden></div>';
+      var inp = cell.querySelector('input');
+      if (inp) inp.focus();
+      cell.querySelector('[data-cancel]').addEventListener('click', function () { paint(LAST); });
+      var go = function () {
+        var v = String((inp && inp.value) || '').replace(/\s+/g, ' ').trim().slice(0, 24);
+        if (!v) { if (inp) inp.focus(); return; }
+        var err = cell.querySelector('.nameerr');
+        cell.querySelectorAll('button').forEach(function (x) { x.disabled = true; });
+        saveName(id, v, function (msg) {
+          if (msg) {
+            cell.querySelectorAll('button').forEach(function (x) { x.disabled = false; });
+            if (err) { err.hidden = false; err.textContent = msg; }
+            return;
+          }
+          applyName(id, v);
+        });
+      };
+      cell.querySelector('[data-save]').addEventListener('click', go);
+      inp.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); go(); } });
+      return;
+    }
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
       b.classList.toggle('on', b.getAttribute('data-tab') === TAB);
     });
 
@@ -269,8 +336,50 @@ tr:last-child td{border-bottom:0}
     $('sectot').innerHTML = '<tr class="tot"><td>الإجمالي</td>' + cells + '</tr>';
   }
 
+  /* ---------------- one row per code ----------------
+     A code can come back more than once: the app inserts a name row each time a
+     student renames, and a student on a fresh device sends again. The newest name
+     wins (by the row's own timestamp, `at`, then last_at), and the counters keep
+     the larger value so a duplicate never lowers a total. */
+  function nameAt(r) {
+    var t = Date.parse((r && (r.at || r.name_at || r.last_at)) || '');
+    return isFinite(t) ? t : 0;
+  }
+  function collapse(list) {
+    var by = {}, order = [];
+    (list || []).forEach(function (r) {
+      var k = String((r && (r.hint || r.code)) || '');
+      if (!k) return;
+      var cur = by[k];
+      if (!cur) { by[k] = r; order.push(k); return; }
+      var tr = nameAt(r), tc = nameAt(cur);
+      /* newest wins; on a tie a row that carries a name beats one that does not */
+      var newer = tr > tc || (tr === tc && !cur.name && !!r.name);
+      var keep = newer ? r : cur, drop = newer ? cur : r;
+      var out = {};
+      for (var p in keep) if (Object.prototype.hasOwnProperty.call(keep, p)) out[p] = keep[p];
+      ['answers', 'answers14', 'answersToday'].forEach(function (f) {
+        if (drop[f] != null || out[f] != null) out[f] = Math.max(+drop[f] || 0, +out[f] || 0);
+      });
+      if (drop.last_at && (!out.last_at || String(drop.last_at) > String(out.last_at))) out.last_at = drop.last_at;
+      if (drop.sec || out.sec) {
+        var sec = {};
+        ['internal-medicine', 'pediatrics-1', 'pediatrics-2', 'dr-ghamry'].forEach(function (id) {
+          var a = (out.sec && out.sec[id]) || {}, b = (drop.sec && drop.sec[id]) || {};
+          sec[id] = {};
+          ['a', 't', 'w', 'okw', 'okt'].forEach(function (f) { sec[id][f] = Math.max(+a[f] || 0, +b[f] || 0); });
+        });
+        out.sec = sec;
+      }
+      by[k] = out;
+    });
+    return order.map(function (k) { return by[k]; });
+  }
+
   function render(data) {
-    LAST = data || { codes: [] };
+    data = data || { codes: [] };
+    data.codes = collapse(data.codes);
+    LAST = data;
     paint(LAST);
     $('gate').hidden = true;
     $('list').hidden = false;
