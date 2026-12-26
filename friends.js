@@ -44,18 +44,63 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
     set room(v) { v ? localStorage.setItem("zmsf_room", v) : localStorage.removeItem("zmsf_room"); },
   };
 
+  const REQUEST_TIMEOUT_MS = 15000;
+  const REQUEST_TIMEOUT_MESSAGE = "الطلب ما ردّش. جرّب تاني.";
+  function uncertainRequest(e) { return !!(e && (e.code === "request_timeout" || e.code === "network_error")); }
+  function requestError(e) {
+    if (!e) return "الطلب ماكملش. جرّب تاني.";
+    if (e.code === "request_timeout" || e.code === "network_error") return REQUEST_TIMEOUT_MESSAGE;
+    if (e.code === "room_not_found") return "مفيش غرفة بالكود ده";
+    if (e.code === "room_closed") return "الغرفة اتقفلت";
+    if (e.code === "room_full") return "الغرفة كاملة · 5 من 5";
+    if (e.code === "bad_code") return "الكود 5 حروف";
+    if (e.code === "not_in_room") return "مش موجود في الغرفة دي";
+    return e.message || "الطلب ماكملش. جرّب تاني.";
+  }
   async function api(op, extra = {}) {
-    const res = await fetch(FN, {
-      method: "POST",
-      headers: { apikey: ANON, Authorization: "Bearer " + ANON, "Content-Type": "application/json" },
-      body: JSON.stringify({ code: store.room, member: store.member, op, ...extra }),
+    const controller = typeof AbortController === "function" ? new AbortController() : null;
+    let timedOut = false;
+    let timer = null;
+    const request = (async () => {
+      const res = await fetch(FN, {
+        method: "POST",
+        headers: { apikey: ANON, Authorization: "Bearer " + ANON, "Content-Type": "application/json" },
+        body: JSON.stringify({ code: store.room, member: store.member, op, ...extra }),
+        ...(controller ? { signal: controller.signal } : {}),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) { const e = new Error(body.error || String(res.status)); e.code = body.error || "http_error"; e.status = res.status; throw e; }
+      return body;
+    })();
+    const deadline = new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        timedOut = true;
+        if (controller) controller.abort();
+        const e = new Error(REQUEST_TIMEOUT_MESSAGE);
+        e.code = "request_timeout";
+        reject(e);
+      }, REQUEST_TIMEOUT_MS);
     });
-    const body = await res.json().catch(() => ({}));
-    if (!res.ok) { const e = new Error(body.error || res.status); e.code = body.error; e.status = res.status; throw e; }
-    return body;
+    try {
+      return await Promise.race([request, deadline]);
+    } catch (e) {
+      if (timedOut || (e && e.name === "AbortError")) {
+        const timeout = new Error(REQUEST_TIMEOUT_MESSAGE);
+        timeout.code = "request_timeout";
+        throw timeout;
+      }
+      if (!e || !e.code) {
+        const network = new Error(REQUEST_TIMEOUT_MESSAGE);
+        network.code = "network_error";
+        throw network;
+      }
+      throw e;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
   }
 
-  const state = { view: "home", room: null, messages: [], lastMsg: 0, tick: null, round: null, roundSeat: null, picked: null };
+  const state = { view: "home", room: null, messages: [], lastMsg: 0, tick: null, watch: null, polling: false, connectionError: "", round: null, roundSeat: null, picked: null };
 
   /* ---------- shell ---------- */
   function render() {
@@ -78,6 +123,7 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
     const w = el("div", "wrap");
     w.append(el("h1", null, "مذاكرة مع أصحابك"));
     w.append(el("p", "sub", "غرفة بكود أو لينك، مؤقت مشترك، وشات."));
+    if (state.connectionError) w.append(el("p", "note", state.connectionError));
     const card = el("div", "card home-card");
     card.append(el("div", "hc-t", "Study with friends"));
     card.append(el("div", "hc-s", "من 1 لـ 5 أشخاص · 30 لـ 120 دقيقة"));
@@ -118,13 +164,22 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
       try {
         if (!who.valid()) { go.disabled = false; go.textContent = "افتح الغرفة"; return alert("اكتب اسمك أو اختار كودك"); }
         const pick = who.value(); store.show = pick.show; store.name = pick.name;
-        let code, tries = 0;
+        let code = rnd(5), tries = 0;
         while (true) {
-          code = rnd(5);
           store.room = code;
           try { state.room = await api("create", { minutes: chosen, student: store.student, show: pick.show, name: pick.name || undefined }); break; }
-          catch (e) { if (e.code === "code_taken" && ++tries < 6) continue; throw e; }
+          catch (e) {
+            if (e.code === "code_taken" && ++tries < 6) { code = rnd(5); continue; }
+            if (uncertainRequest(e)) {
+              state.connectionError = "الطلب ما ردّش. ممكن الغرفة تكون اتفتحت؛ ارجع لنفس الكود قبل ما تفتح واحدة تانية.";
+              state.view = "home"; state.sig = ""; render();
+              alert(state.connectionError);
+              return;
+            }
+            throw e;
+          }
         }
+        state.connectionError = "";
         state.view = "session"; startPolling(); render();
       } catch (e) { go.disabled = false; go.textContent = "افتح الغرفة"; alert("مش قدرت أفتح الغرفة: " + e.message); }
     };
@@ -174,6 +229,7 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
     const w = el("div", "wrap");
     w.append(el("h1", null, "ادخل بكود"));
     w.append(el("p", "sub", "الكود 5 حروف. مفيش بحث ولا لستة غرف."));
+    if (state.connectionError) w.append(el("p", "note", state.connectionError));
     const card = el("div", "card");
 
     /* masked code field: the characters are hidden as they are typed, the last two stay visible.
@@ -223,9 +279,11 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
         const pick = who.value(); store.show = pick.show; store.name = pick.name;
         store.room = code;
         state.room = await api("join", { student: store.student, show: pick.show, name: pick.name || undefined });
+        state.connectionError = "";
         state.view = "session"; startPolling(); render();
       } catch (e) {
-        store.room = "";
+        if (!uncertainRequest(e)) store.room = "";
+        state.connectionError = uncertainRequest(e) ? "الطلب ما ردّش. جرّب تاني بنفس الكود." : "";
         go.disabled = false;
         alert(e.code === "bad_code" ? "الكود 5 حروف" : e.code === "room_full" ? "الغرفة كاملة · 5 من 5" : e.code === "room_not_found" ? "مفيش غرفة بالكود ده" : e.code === "room_closed" ? "الغرفة اتقفلت" : "مش قدرت أدخل: " + e.message);
       }
@@ -236,7 +294,16 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
     return w;
   }
 
-  async function enter(code) { store.room = code; try { state.room = await api("join", { student: store.student }); state.view = "session"; startPolling(); render(); } catch (e) { store.room = ""; alert("مش قدرت أدخل: " + e.message); } }
+  async function enter(code) {
+    store.room = code;
+    try { state.room = await api("join", { student: store.student }); state.connectionError = ""; state.view = "session"; startPolling(); render(); }
+    catch (e) {
+      if (!uncertainRequest(e)) store.room = "";
+      state.connectionError = requestError(e);
+      state.view = "home"; render();
+      alert("مش قدرت أدخل: " + requestError(e));
+    }
+  }
 
   /* ---------- session ---------- */
   function seatsHtml(n, seats) {
@@ -276,6 +343,8 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
     whoBtn.onclick = () => { state.who = !state.who; render(); };
     top.append(whoBtn);
     w.append(top);
+    w.append(el("p", "note", "الغرفة بتتقفل بعد ساعتين من فتحها."));
+    if (state.connectionError) w.append(el("p", "note", state.connectionError));
     if (state.who) {
       const meSeat = (r.seats || []).find((s) => s.mine) || {};
       const who = displayChooser({ show: meSeat.show || store.show, name: meSeat.name || store.name });
@@ -338,7 +407,10 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
     };
     w.append(start);
     w.append(el("p", "hint", "كل أسئلة الدرس · 20 دقيقة لكل اختبار · لو أكتر من 40 بيتقسم اختبارين"));
-    w.append(el("p", "note", "الغرفة بتقفل بعد ساعتين من فتحها. الكود هو الطريقة الوحيدة للدخول."));
+    const leave = el("button", "big", "مغادرة الغرفة على الجهاز ده");
+    leave.onclick = leaveLocalRoom;
+    w.append(leave);
+    w.append(el("p", "note", "الخروج يوقف التحديث على الجهاز ده بس؛ الغرفة تفضل مفتوحة لحد ما تقفل بعد ساعتين."));
     return w;
   }
 
@@ -385,7 +457,13 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
     if (state.watch) { clearInterval(state.watch); state.watch = null; }
     if (!store.room) { state.view = "home"; render(); return; }
     let fresh = null;
-    try { fresh = await api("state"); } catch (e) { state.view = "home"; render(); return; }
+    try { fresh = await api("state"); }
+    catch (e) {
+      if (!uncertainRequest(e)) store.room = "";
+      state.view = "home"; state.connectionError = requestError(e); render();
+      return;
+    }
+    state.connectionError = "";
     state.room = fresh; state.timerAt = Date.now(); state.unread = 0;
     const rd = fresh && fresh.round;
     if (rd && rd.started_at) {
@@ -695,10 +773,14 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
   }
 
   async function poll() {
-    if (!store.room) return;
+    if (!store.room || state.polling) return;
+    const roomCode = store.room;
+    state.polling = true;
     try {
       const r = await api("state", { since: state.lastMsg });
+      if (store.room !== roomCode) return;
       state.room = r; state.timerAt = Date.now();
+      if (state.connectionError) { state.connectionError = ""; state.sig = ""; }
       if (r.messages && r.messages.length) {
         state.messages = state.messages.concat(r.messages).slice(-40);
         state.lastMsg = r.messages[r.messages.length - 1].id;
@@ -718,13 +800,23 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
       if (sig !== state.sig) { state.sig = sig; if (state.view === "session") render(); }
       const c = $("#clock"); if (c) c.textContent = clockText();
     } catch (e) {
+      if (store.room !== roomCode) return;
+      if (uncertainRequest(e)) {
+        state.connectionError = REQUEST_TIMEOUT_MESSAGE;
+        state.sig = "";
+        if (sheetOpen() && state.view === "session") render();
+        return;
+      }
       if (e.code === "room_closed" || e.code === "room_not_found" || e.code === "not_in_room") {
         stopPolling();
         if (state.watch) { clearInterval(state.watch); state.watch = null; }
         store.room = ""; state.room = null; state.test = null; state.view = "home";
+        state.connectionError = "";
         const pill = document.getElementById("zmsf-pill"); if (pill) pill.remove();
         if (sheetOpen()) { alert("الغرفة اتقفلت"); render(); }
       }
+    } finally {
+      state.polling = false;
     }
   }
 
@@ -775,6 +867,17 @@ var CSS = "#zmsf-root{--navy:#0f244d;--pale:#eff5fd;--line:#dee5ef;--ink:#16213a
     state.view = "home"; state.room = null; state.messages = [];
     render();
   }
+  function leaveLocalRoom() {
+    stopPolling();
+    if (state.watch) { clearInterval(state.watch); state.watch = null; }
+    store.room = "";
+    state.room = null; state.messages = []; state.lastMsg = 0; state.unread = 0;
+    state.round = null; state.roundSeat = null; state.picked = null; state.test = null;
+    state.connectionError = ""; state.sig = ""; state.view = "home";
+    const pill = document.getElementById("zmsf-pill"); if (pill) pill.remove();
+    render();
+  }
+
   function close() {
     stopPolling();
     var root = document.getElementById("zmsf-root");
