@@ -9,7 +9,7 @@ var BUILD = (function () {
 var CACHE = BUILD || 'zms56-v35';
 
 var SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
-var HEAVY = ['./data.js', './media-images.js', './media-audio.js'];
+var HEAVY = ['./data.js', './data-prevbank.json', './media-images.js', './media-audio.js'];
 
 function isSectionCache(k) { return k.indexOf('zms56-sec') === 0; }
 
@@ -86,7 +86,7 @@ function fresh(url, c) {
 function warm() {
   return caches.open(CACHE).then(function (c) {
     return Promise.all(HEAVY.map(function (url) {
-      return url === './data.js' ? fresh(url, c) : one(url, c);
+      return (url === './data.js' || url === './data-prevbank.json') ? fresh(url, c) : one(url, c);
     }));
   }).catch(function () {});
 }

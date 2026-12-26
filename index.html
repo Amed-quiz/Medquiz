@@ -11392,6 +11392,68 @@ MQ.boot();
 
 </script>
 <script>
+/* Add the previous-exam questions before the app builds its bank. Each row keeps
+   its existing lesson and category IDs, so the normal lesson/category views show
+   it alongside the questions already there. */
+(function () {
+  'use strict';
+  var start = window.__MQ_START;
+  if (typeof start !== 'function') return;
+  var started = false, loading = false, payload = null;
+
+  function merge(bank) {
+    if (!payload || !Array.isArray(payload.questions) || !bank || !Array.isArray(bank.questions)) return 0;
+    var chapters = {}, lessons = {}, categories = {}, ids = {}, added = 0;
+    (bank.chapters || []).forEach(function (x) { if (x && x.id && x.section_id === 'internal-medicine') chapters[x.id] = 1; });
+    (bank.subtopics || []).forEach(function (x) { if (x && x.id && chapters[x.chapter_id]) lessons[x.id] = x.chapter_id; });
+    (bank.categories || []).forEach(function (x) { if (x && x.id) categories[x.id] = x.question_type; });
+    bank.questions.forEach(function (q) { if (q && q.id) ids[q.id] = 1; });
+    payload.questions.forEach(function (q) {
+      if (!q || !q.id || ids[q.id] || q.section_id !== 'internal-medicine') return;
+      if (!chapters[q.chapter_id] || lessons[q.subtopic_id] !== q.chapter_id) return;
+      if (categories[q.category_id] !== q.type) return;
+      if (q.type !== 'mcq' && q.type !== 'written') return;
+      bank.questions.push(q);
+      ids[q.id] = 1;
+      added++;
+    });
+    return added;
+  }
+
+  function launch() {
+    if (started) return;
+    started = true;
+    var added = merge(window.MQ_DATA && window.MQ_DATA.bank);
+    window.__MQ_PREVBANK_LOAD = { ok: !!payload, count: added };
+    start();
+    if (!payload) setTimeout(function () {
+      if (window.MQ && window.MQ.toast) window.MQ.toast('Previous-year questions did not load. Refresh when you are online.');
+    }, 1200);
+  }
+
+  window.__MQ_START = function () {
+    if (started || loading) return;
+    if (!window.fetch) { payload = null; launch(); return; }
+    loading = true;
+    var timer;
+    var request = window.fetch('./data-prevbank.json', { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('previous-years HTTP ' + r.status); return r.json(); })
+      .then(function (d) {
+        if (!d || d.schema_version !== 1 || d.section_id !== 'internal-medicine' || !Array.isArray(d.questions)) throw new Error('invalid previous-years payload');
+        return d;
+      })
+      .then(function (d) { return d; }, function () { return null; });
+    var timeout = new Promise(function (resolve) { timer = setTimeout(function () { resolve(null); }, 10000); });
+    Promise.race([request, timeout]).then(function (d) {
+      clearTimeout(timer);
+      payload = d;
+      loading = false;
+      launch();
+    });
+  };
+})();
+</script>
+<script>
 /* Encrypted question bank. data.js carries the bank as AES-256-GCM ciphertext
    (magic "MQENC1" + 12-byte IV + ciphertext + tag); this block decrypts it in
    place of the plain fetch and hands the boot loader the same plain text it
@@ -14339,7 +14401,7 @@ html[data-theme="dark"] .dd-val{color:#cfd9ea}
    the question bank - and a paper or a room round in progress is never interrupted. */
 (function () {
   'use strict';
-  var BUILD = 'zms56-v89';
+  var BUILD = 'zms56-v90';
   var KEY = 'zms56.autotake';
   var busy = false, checking = false, btn = null;
 
