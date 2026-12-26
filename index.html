@@ -2234,7 +2234,11 @@ window.MQ_POSTER = window.MQ_POSTER || {
       if (q.type === 'mcq') {
         if (!Array.isArray(q.options) || q.options.length < 2) return { ok: false, error: 'Question ' + (j + 1) + ' needs at least two options.' };
         var correct = q.options.filter(function (o) { return o.is_correct; }).length;
-        if (correct !== 1) return { ok: false, error: 'Question ' + (j + 1) + ' must have exactly one correct option (has ' + correct + ').' };
+        if (q.answer_tier === 'none') {
+          if (correct !== 0) return { ok: false, error: 'Question ' + (j + 1) + ' is marked without an answer but has a correct option.' };
+        } else if (correct !== 1) {
+          return { ok: false, error: 'Question ' + (j + 1) + ' must have exactly one correct option (has ' + correct + ').' };
+        }
       }
     }
     return { ok: true };
@@ -2357,7 +2361,7 @@ window.MQ_POSTER = window.MQ_POSTER || {
   function roomQuestionIds(chapterId, lessonId) {
     var any = !lessonId || lessonId === ALL_LESSONS;
     return S.bank.questions.filter(function (q) {
-      return q.type === 'mcq' && q.chapter_id === chapterId &&
+      return q.type === 'mcq' && !noAnswerPrinted(q) && q.chapter_id === chapterId &&
         (any || (q.subtopic_id || null) === lessonId);
     }).map(function (q) { return q.id; });
   }
@@ -2545,6 +2549,9 @@ window.MQ_POSTER = window.MQ_POSTER || {
   MQ.dhikrHTML = dhikrHTML;
 
   function sourceLine(q) {
+    if (q.source_line && String(q.source_line).trim()) {
+      return '<div class="wsource">' + esc(String(q.source_line).trim()) + '</div>';
+    }
     var bits = [];
     var src = (S.bank.sources || []).filter(function (s) { return s.id === q.source_id; })[0];
     if (src && src.name) bits.push(src.name);
@@ -2912,11 +2919,30 @@ window.MQ_POSTER = window.MQ_POSTER || {
     return S.quiz;
   }
 
+  function noAnswerPrinted(q) {
+    return !!(q && q.type === 'mcq' && q.answer_tier === 'none');
+  }
+
+  MQ.noAnswerPrinted = noAnswerPrinted;
+
+  function answerTierNote(q) {
+    if (noAnswerPrinted(q)) return 'الإجابة غير مطبوعة في المصدر';
+    return ({
+      printed: 'الإجابة مطبوعة في المصدر',
+      carried: 'الإجابة منقولة من ورقة أخرى',
+      handout: 'الإجابة من المذكرة',
+      proposed: 'إجابة مقترحة، غير مطبوعة'
+    })[q && q.answer_tier] || '';
+  }
+
+  MQ.answerTierNote = answerTierNote;
+
   /* the question card itself: stem, options, verdict, explanation, report
      and hard-mark buttons. The quiz and a study session both draw it. */
   function questionBody(q, picked, act) {
     var actName = act || 'pick';
     var answered = !!picked;
+    var ungraded = noAnswerPrinted(q);
     var h = '';
     h += imagesHTML(q);
     h += '<div class="qstem">' + esc(q.stem) + '</div>';
@@ -2926,12 +2952,16 @@ window.MQ_POSTER = window.MQ_POSTER || {
       var cls = 'opt';
       var mark = '';
       if (answered) {
-        if (o.is_correct) { cls += ' correct'; mark = '<span class="opt-mark" style="color:var(--ok)">Correct answer</span>'; }
-        if (o.id === picked) {
-          cls += o.is_correct ? ' picked' : ' wrong';
-          if (!o.is_correct) mark = '<span class="opt-mark" style="color:var(--bad)">Your answer</span>';
+        if (ungraded) {
+          if (o.id === picked) cls += ' picked';
+        } else {
+          if (o.is_correct) { cls += ' correct'; mark = '<span class="opt-mark" style="color:var(--ok)">Correct answer</span>'; }
+          if (o.id === picked) {
+            cls += o.is_correct ? ' picked' : ' wrong';
+            if (!o.is_correct) mark = '<span class="opt-mark" style="color:var(--bad)">Your answer</span>';
+          }
+          if (!o.is_correct && o.id !== picked) cls += ' dim';
         }
-        if (!o.is_correct && o.id !== picked) cls += ' dim';
       }
       h += '<button class="' + cls + '"' + (answered ? ' disabled' : '') +
         ' data-act="' + actName + '" data-opt="' + esc(o.id) + '">' +
@@ -2939,8 +2969,13 @@ window.MQ_POSTER = window.MQ_POSTER || {
         '<span class="ot">' + esc(o.text) + '</span>' + mark + '</button>';
     });
     h += '</div>';
+    if (q.source_line) h += sourceLine(q);
+    var tierNote = answerTierNote(q);
+    if (tierNote) h += '<p class="hint answer-tier-note" style="margin-top:10px">' + esc(tierNote) + '</p>';
 
-    if (answered) {
+    if (ungraded) {
+      h += '<p class="hint" style="margin-top:8px">اختيارك مش هيتصحح ومش هيدخل في الدرجة.</p>';
+    } else if (answered) {
       var ok = q.options.filter(function (o) { return o.id === picked; })[0];
       var isRight = ok && ok.is_correct;
       var correctOpt = q.options.filter(function (o) { return o.is_correct; })[0];
@@ -2948,7 +2983,7 @@ window.MQ_POSTER = window.MQ_POSTER || {
       h += '<div class="explain"><h4>Correct answer</h4><p class="ans">' + esc(correctOpt.label + '. ' + correctOpt.text) + '</p>';
       h += '<h4 style="margin-top:10px">Explanation</h4><p>' +
         (mqExpl(q.explanation) || '<span class="hint">No explanation has been added for this question yet.</span>') + '</p>';
-      h += sourceLine(q);
+      if (!q.source_line) h += sourceLine(q);
       h += '</div>';
     } else {
       h += '<p class="hint" style="margin-top:14px">Choose one option to see the answer and explanation.</p>';
@@ -3016,29 +3051,33 @@ window.MQ_POSTER = window.MQ_POSTER || {
   }
 
   function renderResults(Q) {
-    var total = Q.questions.length;
+    var total = Q.questions.filter(function (q) { return !noAnswerPrinted(q); }).length;
+    var notGraded = Q.questions.length - total;
     var correct = 0;
     Q.answers.forEach(function (a, idx) {
       if (!a) return;
       var q = Q.questions[idx];
+      if (noAnswerPrinted(q)) return;
       var opt = q.options.filter(function (o) { return o.id === a; })[0];
       if (opt && opt.is_correct) correct++;
     });
-    var pct = total ? Math.round((correct / total) * 100) : 0;
+    var pct = total ? Math.round((correct / total) * 100) : null;
     var cat = categoryById(Q.catId);
     var c = chapterById(Q.chapterId);
     var st = Q.subtopicId && Q.subtopicId !== ALL_LESSONS ? subtopicById(Q.subtopicId) : null;
     var msg = '';
 
     var h = '<div class="score-hero">';
-    h += '<div class="big">' + correct + ' / ' + total + '</div>';
+    h += '<div class="big">' + (total ? correct + ' / ' + total : '—') + '</div>';
     h += '<div class="lbl">' + esc((cat ? cat.name : '') + ' · ' + scopeName(Q.chapterId, Q.subtopicId)) + '</div>';
-    h += '<div class="pct">' + pct + '%</div>';
+    h += '<div class="pct">' + (total ? pct + '%' : 'No graded questions') + '</div>';
+    if (notGraded) h += '<p class="hint">' + notGraded + ' question' + (notGraded === 1 ? ' was' : 's were') + ' not graded because the source printed no answer.</p>';
     h += '</div>';
 
     var wrong = [];
     Q.answers.forEach(function (a, idx) {
       var q = Q.questions[idx];
+      if (noAnswerPrinted(q)) return;
       var opt = q.options.filter(function (o) { return o.id === a; })[0];
       if (!opt || !opt.is_correct) wrong.push(idx);
     });
@@ -3059,6 +3098,7 @@ window.MQ_POSTER = window.MQ_POSTER || {
     var h = '<h2 style="font-size:1.15rem;margin-bottom:10px">Incorrect answers</h2>';
     var any = false;
     Q.questions.forEach(function (q, idx) {
+      if (noAnswerPrinted(q)) return;
       var a = Q.answers[idx];
       var opt = q.options.filter(function (o) { return o.id === a; })[0];
       if (opt && opt.is_correct) return;
@@ -3105,13 +3145,15 @@ window.MQ_POSTER = window.MQ_POSTER || {
       h += imagesHTML(q);
       h += '<div class="wq">' + esc((i + 1) + '. ' + q.stem) + '</div>';
       h += sourceLine(q);
-      h += '<div class="answer-toggle"><button class="btn btn-outline btn-sm" data-act="reveal" data-qid="' + esc(q.id) + '">' +
-        (open ? 'Hide model answer' : 'Show model answer') + '</button>' +
-        '<button type="button" class="btn btn-ghost btn-sm" data-report="' + esc(q.id) + '"' + (open ? ' data-ans="1"' : '') + ' style="margin-left:8px">فيه غلطة؟</button>' + hardBtnHTML(q.id) + '</div>';
-      h += '<div class="model-answer' + (open ? '' : ' hidden') + '" data-answer="' + esc(q.id) + '">' +
-        '<h4>Model answer</h4><div class="ma-body">' +
-        (q.model_answer && q.model_answer.trim() ? esc(q.model_answer) : '<span class="hint">No model answer has been added for this question yet.</span>') +
-        '</div></div>';
+      if (!q.question_only) {
+        h += '<div class="answer-toggle"><button class="btn btn-outline btn-sm" data-act="reveal" data-qid="' + esc(q.id) + '">' +
+          (open ? 'Hide model answer' : 'Show model answer') + '</button>' +
+          '<button type="button" class="btn btn-ghost btn-sm" data-report="' + esc(q.id) + '"' + (open ? ' data-ans="1"' : '') + ' style="margin-left:8px">فيه غلطة؟</button>' + hardBtnHTML(q.id) + '</div>';
+        h += '<div class="model-answer' + (open ? '' : ' hidden') + '" data-answer="' + esc(q.id) + '">' +
+          '<h4>Model answer</h4><div class="ma-body">' +
+          (q.model_answer && q.model_answer.trim() ? esc(q.model_answer) : '<span class="hint">No model answer has been added for this question yet.</span>') +
+          '</div></div>';
+      }
       h += '</div>';
     });
     return h;
@@ -3332,10 +3374,10 @@ window.MQ_POSTER = window.MQ_POSTER || {
       try {
         var _q = Q.questions[Q.i];
         var _o = (_q && _q.options) ? _q.options.filter(function (o) { return o.id === Q.answers[Q.i]; })[0] : null;
-        if (_q && _o && window.__MQ_LOG) window.__MQ_LOG(_q.id, _q.section_id, !!_o.is_correct);
+        if (_q && _o && !noAnswerPrinted(_q) && window.__MQ_LOG) window.__MQ_LOG(_q.id, _q.section_id, !!_o.is_correct);
       } catch (e) {}
-      if (MQ.markStudy && Q.questions[Q.i]) MQ.markStudy('mcq', Q.questions[Q.i].id);
-      if (Q.room && window.ZMS_FRIENDS && window.ZMS_FRIENDS.onAnswer) {
+      if (MQ.markStudy && Q.questions[Q.i] && !noAnswerPrinted(Q.questions[Q.i])) MQ.markStudy('mcq', Q.questions[Q.i].id);
+      if (Q.room && window.ZMS_FRIENDS && window.ZMS_FRIENDS.onAnswer && !noAnswerPrinted(Q.questions[Q.i])) {
         try {
           var _rq = Q.questions[Q.i];
           var _ro = (_rq && _rq.options) ? _rq.options.filter(function (o) { return o.id === Q.answers[Q.i]; })[0] : null;
@@ -3354,12 +3396,15 @@ window.MQ_POSTER = window.MQ_POSTER || {
       } else {
         qz.done = true;
         var correct = 0;
+        var graded = 0;
         qz.answers.forEach(function (a, idx) {
           var q = qz.questions[idx];
+          if (noAnswerPrinted(q)) return;
+          graded++;
           var opt = q.options.filter(function (o) { return o.id === a; })[0];
           if (opt && opt.is_correct) correct++;
         });
-        if (!qz.room) S.scores[scoreKey('mcq', qz.catId, qz.chapterId, qz.subtopicId)] = { score: correct, total: qz.questions.length };
+        if (!qz.room && graded) S.scores[scoreKey('mcq', qz.catId, qz.chapterId, qz.subtopicId)] = { score: correct, total: graded };
       }
       render();
       if (qz.room && qz.done && window.ZMS_FRIENDS && window.ZMS_FRIENDS.onDone) {
@@ -4769,7 +4814,7 @@ MQ.boot();
     if (!Q || !Q.questions) return;
     Q.questions.forEach(function (q, i) {
       var a = Q.answers ? Q.answers[i] : null;
-      if (!a || !q) return;
+      if (!a || !q || (MQ.noAnswerPrinted && MQ.noAnswerPrinted(q))) return;
       if (seen[q.id] === a) return;
       seen[q.id] = a;
       record(q, a);
@@ -6087,6 +6132,9 @@ MQ.boot();
   }
 
   function sourceLine(q) {
+    if (q.source_line && String(q.source_line).trim()) {
+      return '<div class="wsource">' + esc(String(q.source_line).trim()) + '</div>';
+    }
     var bits = [];
     var src = (S.bank.sources || []).filter(function (s) { return s.id === q.source_id; })[0];
     if (src && src.name) bits.push(src.name);
@@ -6550,6 +6598,7 @@ MQ.boot();
       var q = qFor(r, it.id);
       if (!q) return;
       if (it.t === 'mcq') {
+        if (MQ.noAnswerPrinted && MQ.noAnswerPrinted(q)) return;
         mcqTotal++;
         var a = r.answers[it.id];
         if (!a) return;
@@ -6839,6 +6888,9 @@ MQ.boot();
       h += '</div>';
     }
     h += '<div class="qstem">' + esc(q.stem) + '</div>';
+    if (q.source_line) h += sourceLine(q);
+    var sourceTierNote = it.t === 'mcq' && MQ.answerTierNote ? MQ.answerTierNote(q) : '';
+    if (sourceTierNote) h += '<p class="hint answer-tier-note">' + esc(sourceTierNote) + '</p>';
 
     if (it.t === 'written') {
       h += '<textarea class="say-type fx-type" data-fx="text" data-id="' + esc(it.id) + '" rows="9" ' +
@@ -6906,6 +6958,12 @@ MQ.boot();
 
   /* ---------------- result ---------------- */
   function mcqReviewItem(q, n, picked) {
+    if (MQ.noAnswerPrinted && MQ.noAnswerPrinted(q)) {
+      var selected = picked ? optById(q, picked) : null;
+      return '<div class="review-item"><div class="ri-q">' + esc(n + '. ' + q.stem) + '</div>' +
+        '<div class="ri-line you"><b>Your answer</b><span>' + (selected ? esc(selected.label + '. ' + selected.text) : 'Not answered') + '</span></div>' +
+        '<p class="hint">الإجابة غير مطبوعة في المصدر، والسؤال غير محسوب في الدرجة.</p>' + sourceLine(q) + '</div>';
+    }
     var opt = picked ? optById(q, picked) : null;
     var right = rightOpt(q);
     var ok = !!(opt && opt.is_correct);
@@ -6989,6 +7047,7 @@ MQ.boot();
       items.forEach(function (it) {
         var q = qById(it.id);
         if (!q) return;
+        if (MQ.noAnswerPrinted && MQ.noAnswerPrinted(q)) return;
         if (!byChap[q.chapter_id]) byChap[q.chapter_id] = { got: 0, of: 0 };
         byChap[q.chapter_id].of++;
         var a = res.answers[it.id];
@@ -8748,7 +8807,7 @@ MQ.boot();
   }
 
   function record(q, optId) {
-    if (!q || !q.id) return;
+    if (!q || !q.id || (MQ.noAnswerPrinted && MQ.noAnswerPrinted(q))) return;
     var o = optOf(q, optId);
     store.ans[q.id] = o && o.is_correct ? 1 : 0;
     saveStore();
@@ -9045,21 +9104,26 @@ MQ.boot();
   }
 
   function doneHTML() {
-    var total = run.items.length, correct = 0, done = 0, missed = [];
+    var total = run.items.length, graded = 0, correct = 0, done = 0, missed = [];
     run.items.forEach(function (q, idx) {
       var a = run.ans[idx];
       var o = a ? optOf(q, a) : null;
       if (a) done++;
+      if (MQ.noAnswerPrinted && MQ.noAnswerPrinted(q)) return;
+      graded++;
       if (o && o.is_correct) correct++; else missed.push(idx);
     });
-    var pct = total ? Math.round((correct / total) * 100) : 0;
+    var ungraded = total - graded;
+    var pct = graded ? Math.round((correct / graded) * 100) : null;
     var ms = Math.max(0, (run.endedAt || Date.now()) - (run.startedAt || Date.now()));
     var per = done ? Math.round(ms / done) : 0;
     var where = runLabel();
     var h = MQ.crumbs([{ label: 'Home', go: '#/' }, { label: 'Study session', go: '#/session' }, { label: 'Result' }]);
-    h += '<div class="score-hero"><div class="big">' + correct + ' / ' + total + '</div>';
+    h += '<div class="score-hero"><div class="big">' + (graded ? correct + ' / ' + graded : '—') + '</div>';
     h += '<div class="lbl">' + esc(where) + '</div>';
-    h += '<div class="pct">' + pct + '%</div></div>';
+    h += '<div class="pct">' + (graded ? pct + '%' : 'No graded questions') + '</div>';
+    if (ungraded) h += '<p class="hint">' + ungraded + ' question' + (ungraded === 1 ? ' was' : 's were') + ' not graded because the source printed no answer.</p>';
+    h += '</div>';
     h += '<div class="stat-row">';
     h += '<div class="stat"><b>' + clock(ms) + '</b><span>Time taken</span></div>';
     h += '<div class="stat"><b>' + clock(per) + '</b><span>Average per question</span></div>';
@@ -9576,7 +9640,7 @@ MQ.boot();
     var Q = S.quiz;
     if (!Q || !Q.questions || !Q.questions[Q.i]) return;
     var a = Q.answers[Q.i];
-    if (a) record(Q.questions[Q.i], a);
+    if (a && !noAnswerPrinted(Q.questions[Q.i])) record(Q.questions[Q.i], a);
   });
 
   document.addEventListener('keydown', function (e) {
@@ -9605,8 +9669,10 @@ MQ.boot();
       var q = run.items[run.i];
       var opt = el.getAttribute('data-opt');
       run.ans[run.i] = opt;
-      record(q, opt);
-      if (MQ.markStudy) MQ.markStudy('mcq', q.id);
+      if (!(MQ.noAnswerPrinted && MQ.noAnswerPrinted(q))) {
+        record(q, opt);
+        if (MQ.markStudy) MQ.markStudy('mcq', q.id);
+      }
       var y = window.scrollY;
       MQ.render();
       window.scrollTo(0, y);
