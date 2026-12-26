@@ -2236,8 +2236,8 @@ window.MQ_POSTER = window.MQ_POSTER || {
         var correct = q.options.filter(function (o) { return o.is_correct; }).length;
         if (q.answer_tier === 'none') {
           if (correct !== 0) return { ok: false, error: 'Question ' + (j + 1) + ' is marked without an answer but has a correct option.' };
-        } else if (correct !== 1) {
-          return { ok: false, error: 'Question ' + (j + 1) + ' must have exactly one correct option (has ' + correct + ').' };
+        } else if (correct < 1) {
+          return { ok: false, error: 'Question ' + (j + 1) + ' must have at least one correct option.' };
         }
       }
     }
@@ -2937,6 +2937,17 @@ window.MQ_POSTER = window.MQ_POSTER || {
 
   MQ.answerTierNote = answerTierNote;
 
+  function correctAnswerText(q) {
+    return (q && q.options ? q.options : []).filter(function (o) { return o.is_correct; })
+      .map(function (o) { return o.label + '. ' + o.text; }).join('; ');
+  }
+  function correctAnswerHeading(q) {
+    return (q && q.options ? q.options : []).filter(function (o) { return o.is_correct; }).length > 1
+      ? 'Correct answers' : 'Correct answer';
+  }
+  MQ.correctAnswerText = correctAnswerText;
+  MQ.correctAnswerHeading = correctAnswerHeading;
+
   /* the question card itself: stem, options, verdict, explanation, report
      and hard-mark buttons. The quiz and a study session both draw it. */
   function questionBody(q, picked, act) {
@@ -2978,9 +2989,8 @@ window.MQ_POSTER = window.MQ_POSTER || {
     } else if (answered) {
       var ok = q.options.filter(function (o) { return o.id === picked; })[0];
       var isRight = ok && ok.is_correct;
-      var correctOpt = q.options.filter(function (o) { return o.is_correct; })[0];
       h += '<div class="verdict ' + (isRight ? 'ok' : 'bad') + '">' + (isRight ? '✔ Correct' : '✕ Incorrect') + '</div>';
-      h += '<div class="explain"><h4>Correct answer</h4><p class="ans">' + esc(correctOpt.label + '. ' + correctOpt.text) + '</p>';
+      h += '<div class="explain"><h4>' + correctAnswerHeading(q) + '</h4><p class="ans">' + esc(correctAnswerText(q)) + '</p>';
       h += '<h4 style="margin-top:10px">Explanation</h4><p>' +
         (mqExpl(q.explanation) || '<span class="hint">No explanation has been added for this question yet.</span>') + '</p>';
       if (!q.source_line) h += sourceLine(q);
@@ -3103,11 +3113,10 @@ window.MQ_POSTER = window.MQ_POSTER || {
       var opt = q.options.filter(function (o) { return o.id === a; })[0];
       if (opt && opt.is_correct) return;
       any = true;
-      var correctOpt = q.options.filter(function (o) { return o.is_correct; })[0];
       h += '<div class="review-item">';
       h += '<div class="ri-q">' + esc((idx + 1) + '. ' + q.stem) + '</div>';
       h += '<div class="ri-line you"><b>Your answer</b><span>' + (opt ? esc(opt.label + '. ' + opt.text) : 'Not answered') + '</span></div>';
-      h += '<div class="ri-line right"><b>Correct</b><span>' + esc(correctOpt.label + '. ' + correctOpt.text) + '</span></div>';
+      h += '<div class="ri-line right"><b>Correct</b><span>' + esc(correctAnswerText(q)) + '</span></div>';
       var _ex = mqExpl(q.explanation); if (_ex) h += '<div class="ri-line"><b>Why</b><span>' + _ex + '</span></div>';
       h += '</div>';
     });
@@ -4417,7 +4426,7 @@ window.MQ_POSTER = window.MQ_POSTER || {
       var empties = d.options.filter(function (o) { return !o.text.trim(); }).length;
       if (empties) errs.push(empties + ' option(s) are empty.');
       var correct = d.options.filter(function (o) { return o.is_correct; }).length;
-      if (correct !== 1) errs.push('Mark exactly one correct option.');
+      if (correct < 1) errs.push('Mark at least one correct option.');
     }
     var subs = MQ.lookups.subtopicsOf(d.chapter_id);
     if (subs.length && !d.subtopic_id) errs.push('This chapter uses subtopics — choose one for the question.');
@@ -4907,7 +4916,7 @@ MQ.boot();
       var isRight = !!(okOpt && okOpt.is_correct);
       h += '<div class="verdict ' + (isRight ? 'ok' : 'bad') + '">' + (isRight ? '✔ Correct' : '✕ Incorrect') + '</div>';
       if (!isRight && right) {
-        h += '<div class="explain"><h4>Correct answer</h4><p class="ans">' + esc(right.label + '. ' + right.text) + '</p>';
+        h += '<div class="explain"><h4>' + MQ.correctAnswerHeading(q) + '</h4><p class="ans">' + esc(MQ.correctAnswerText(q)) + '</p>';
         h += '<h4 style="margin-top:10px">Explanation</h4><p>' +
           (mqExpl(q.explanation) || '<span class="hint">No explanation has been added for this question yet.</span>') + '</p></div>';
       } else if (isRight) {
@@ -6914,7 +6923,7 @@ MQ.boot();
       h += '<div class="verdict ' + (okPick && okPick.is_correct ? 'ok' : 'bad') + '">' +
         (okPick && okPick.is_correct ? '\u2714 Correct' : '\u2715 Incorrect') + '</div>';
       if (showRight) {
-        h += '<div class="explain"><h4>Correct answer</h4><p class="ans">' + esc(showRight.label + '. ' + showRight.text) + '</p>';
+        h += '<div class="explain"><h4>' + MQ.correctAnswerHeading(q) + '</h4><p class="ans">' + esc(MQ.correctAnswerText(q)) + '</p>';
         h += '<h4 style="margin-top:10px">Explanation</h4><p>' +
           (mqExpl(q.explanation) || '<span class="hint">No explanation has been added for this question yet.</span>') + '</p></div>';
       }
@@ -6965,12 +6974,11 @@ MQ.boot();
         '<p class="hint">الإجابة غير مطبوعة في المصدر، والسؤال غير محسوب في الدرجة.</p>' + sourceLine(q) + '</div>';
     }
     var opt = picked ? optById(q, picked) : null;
-    var right = rightOpt(q);
     var ok = !!(opt && opt.is_correct);
     var h = '<div class="review-item ' + (ok ? 'ok' : 'bad') + '">';
     h += '<div class="ri-q">' + esc(n + '. ' + q.stem) + '</div>';
     h += '<div class="ri-line you"><b>Your answer</b><span>' + (opt ? esc(opt.label + '. ' + opt.text) : 'Not answered') + '</span></div>';
-    if (right) h += '<div class="ri-line right"><b>Correct</b><span>' + esc(right.label + '. ' + right.text) + '</span></div>';
+    h += '<div class="ri-line right"><b>Correct</b><span>' + esc(MQ.correctAnswerText(q)) + '</span></div>';
     var _ex = mqExpl(q.explanation); if (_ex) h += '<div class="ri-line"><b>Why</b><span>' + _ex + '</span></div>';
     h += sourceLine(q);
     h += '</div>';
@@ -8597,7 +8605,7 @@ MQ.boot();
         var correctOpt = opts.filter(function (o) { return o.is_correct; })[0];
         h += '<div class="verdict ' + (isRight ? 'ok' : 'bad') + '">' + (isRight ? '\u2714 Correct' : '\u2715 Incorrect') + '</div>';
         if (correctOpt) {
-          h += '<div class="explain"><h4>Correct answer</h4><p class="ans">' + esc(correctOpt.label + '. ' + correctOpt.text) + '</p>';
+          h += '<div class="explain"><h4>' + MQ.correctAnswerHeading(q) + '</h4><p class="ans">' + esc(MQ.correctAnswerText(q)) + '</p>';
           h += '<h4 style="margin-top:10px">Explanation</h4><p>' +
             (mqExpl(q.explanation) || '<span class="hint">No explanation has been added for this question yet.</span>') + '</p></div>';
         }
@@ -9143,7 +9151,7 @@ MQ.boot();
       h += '<div class="review-item">';
       h += '<div class="ri-q">' + esc((idx + 1) + '. ' + q.stem) + '</div>';
       h += '<div class="ri-line you"><b>Your answer</b><span>' + (mine ? esc(mine.label + '. ' + mine.text) : 'Not answered') + '</span></div>';
-      if (right) h += '<div class="ri-line right"><b>Correct</b><span>' + esc(right.label + '. ' + right.text) + '</span></div>';
+      if (right) h += '<div class="ri-line right"><b>Correct</b><span>' + esc(MQ.correctAnswerText(q)) + '</span></div>';
       h += '</div>';
     });
     h += '</div>';
@@ -9417,7 +9425,7 @@ MQ.boot();
       var right = (q.options || []).filter(function (o) { return o.is_correct; })[0];
       h += '<div class="review-item mq-rev">';
       h += '<div class="ri-q">' + esc(q.stem) + '</div>';
-      if (right) h += '<div class="ri-line right"><b>Correct</b><span>' + esc(right.label + '. ' + right.text) + '</span></div>';
+      if (right) h += '<div class="ri-line right"><b>Correct</b><span>' + esc(MQ.correctAnswerText(q)) + '</span></div>';
       h += '<div class="mq-revbox" id="mqRev-' + esc(q.id) + '" hidden>' + (mqExpl(q.explanation) ? '<p>' + mqExpl(q.explanation) + '</p>' : '<p class="hint">مفيش شرح للسؤال ده لسه.</p>') + '</div>';
       h += '<div class="btn-row" style="margin-top:10px"><button type="button" class="btn btn-outline btn-sm" data-sact="rev" data-q="' + esc(q.id) + '">راجع السؤال</button></div>';
       h += '</div>';
@@ -11403,14 +11411,26 @@ MQ.boot();
 
   function merge(bank) {
     if (!payload || !Array.isArray(payload.questions) || !bank || !Array.isArray(bank.questions)) return 0;
-    var chapters = {}, lessons = {}, categories = {}, ids = {}, added = 0;
-    (bank.chapters || []).forEach(function (x) { if (x && x.id && x.section_id === 'internal-medicine') chapters[x.id] = 1; });
-    (bank.subtopics || []).forEach(function (x) { if (x && x.id && chapters[x.chapter_id]) lessons[x.id] = x.chapter_id; });
+    var allowedSections = { 'internal-medicine': 1, 'pediatrics-1': 1 };
+    var chapters = {}, lessons = {}, chapterLessonCount = {}, categories = {}, ids = {}, added = 0;
+    (bank.chapters || []).forEach(function (x) {
+      if (x && x.id && allowedSections[x.section_id]) chapters[x.id] = x.section_id;
+    });
+    (bank.subtopics || []).forEach(function (x) {
+      if (!x || !x.id || !chapters[x.chapter_id]) return;
+      lessons[x.id] = x.chapter_id;
+      chapterLessonCount[x.chapter_id] = (chapterLessonCount[x.chapter_id] || 0) + 1;
+    });
     (bank.categories || []).forEach(function (x) { if (x && x.id) categories[x.id] = x.question_type; });
     bank.questions.forEach(function (q) { if (q && q.id) ids[q.id] = 1; });
     payload.questions.forEach(function (q) {
-      if (!q || !q.id || ids[q.id] || q.section_id !== 'internal-medicine') return;
-      if (!chapters[q.chapter_id] || lessons[q.subtopic_id] !== q.chapter_id) return;
+      if (!q || !q.id || ids[q.id] || !allowedSections[q.section_id]) return;
+      if (chapters[q.chapter_id] !== q.section_id) return;
+      if (q.subtopic_id) {
+        if (lessons[q.subtopic_id] !== q.chapter_id) return;
+      } else if (chapterLessonCount[q.chapter_id]) {
+        return;
+      }
       if (categories[q.category_id] !== q.type) return;
       if (q.type !== 'mcq' && q.type !== 'written') return;
       bank.questions.push(q);
@@ -11439,7 +11459,9 @@ MQ.boot();
     var request = window.fetch('./data-prevbank.json', { cache: 'no-store' })
       .then(function (r) { if (!r.ok) throw new Error('previous-years HTTP ' + r.status); return r.json(); })
       .then(function (d) {
-        if (!d || d.schema_version !== 1 || d.section_id !== 'internal-medicine' || !Array.isArray(d.questions)) throw new Error('invalid previous-years payload');
+        if (!d || d.schema_version !== 1 || !Array.isArray(d.section_ids) ||
+            d.section_ids.indexOf('internal-medicine') < 0 || d.section_ids.indexOf('pediatrics-1') < 0 ||
+            !Array.isArray(d.questions)) throw new Error('invalid previous-years payload');
         return d;
       })
       .then(function (d) { return d; }, function () { return null; });
@@ -14401,7 +14423,7 @@ html[data-theme="dark"] .dd-val{color:#cfd9ea}
    the question bank - and a paper or a room round in progress is never interrupted. */
 (function () {
   'use strict';
-  var BUILD = 'zms56-v90';
+  var BUILD = 'zms56-v91';
   var KEY = 'zms56.autotake';
   var busy = false, checking = false, btn = null;
 
