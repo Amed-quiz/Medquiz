@@ -9540,7 +9540,7 @@ MQ.boot();
     var d = document.createElement('div');
     d.className = 'mq-hello';
     var n = answeredIds().length;
-    d.innerHTML = '<span class="mq-hi">أهلاً يا <b>' + esc(store.name) + '</b></span>' +
+    d.innerHTML = '<span class="mq-hi">أهلاً يا <b class="zms-name-accent">' + esc(store.name) + '</b></span>' +
       '<button type="button" class="mq-pchip" data-go="#/progress">' + ICON_CHART +
       '<span>تقدمي</span><b>' + (n ? rightPct() + '%' : '—') + '</b></button>';
     app.insertBefore(d, app.firstChild);
@@ -10620,6 +10620,93 @@ MQ.boot();
   var CS_ANS = readCS();
   var CS_OPEN = {};              /* case ids whose vignette is open on the case page */
 
+  /* which chapters are open, and which chapter he was last in. Its own key so
+     the answer map (medquiz.cs.v1) is never written by this screen. */
+  var CS_CH_LS = 'medquiz.cs.ch.v1';
+  var CS_CH = readCSCH();        /* { open: { chapterId: 1 }, last: chapterId } */
+
+  function readCSCH() {
+    var d = { open: null, last: '' };
+    try {
+      var p = JSON.parse(localStorage.getItem(CS_CH_LS) || 'null');
+      if (p && typeof p === 'object') {
+        if (p.open && typeof p.open === 'object') d.open = p.open;
+        if (typeof p.last === 'string') d.last = p.last;
+      }
+    } catch (e) {}
+    return d;
+  }
+  function saveCSCH() { try { localStorage.setItem(CS_CH_LS, JSON.stringify(CS_CH)); } catch (e) {} }
+
+  /* the ten topics in syllabus order, then anything whose chapter is not one
+     of them, so a case is listed even if its chapter label is new */
+  function csChapters() {
+    var out = [], seen = {};
+    TOPICS.forEach(function (t) {
+      var list = SCEN.filter(function (c) { return csChapterOf(c) === t.id; });
+      if (!list.length) return;
+      seen[t.id] = 1;
+      out.push({ id: t.id, name: t.name, ar: t.ar, n: out.length + 1, cases: list });
+    });
+    var rest = SCEN.filter(function (c) { return !seen[csChapterOf(c)]; });
+    if (rest.length) out.push({ id: '_more', name: 'More cases', ar: '', n: out.length + 1, cases: rest });
+    return out;
+  }
+
+  /* a chapter's pill counts its questions, not its cases: 2/16, not 1/4 */
+  function csChapterCounts(list) {
+    var q = 0, a = 0;
+    list.forEach(function (c) { q += csQuestions(c).length; a += csAnswered(c); });
+    return { q: q, a: a };
+  }
+
+  /* Which chapter is open the first time: the one he last opened a case in,
+     else the one holding a case he has started and not finished, else the
+     first. After that his own taps decide. */
+  function csOpenDefaults(chs) {
+    if (CS_CH.open) return;
+    var pick = '';
+    if (CS_CH.last) chs.forEach(function (ch) { if (ch.id === CS_CH.last) pick = ch.id; });
+    if (!pick) {
+      chs.forEach(function (ch) {
+        if (pick) return;
+        var n = csChapterCounts(ch.cases);
+        if (n.a > 0 && n.a < n.q) pick = ch.id;
+      });
+    }
+    if (!pick && chs.length) pick = chs[0].id;
+    CS_CH.open = {};
+    if (pick) CS_CH.open[pick] = 1;
+    saveCSCH();
+  }
+
+  /* the site's own icon paths, plus four for the chapters it has no icon for */
+  var CS_PATH = {
+    dna: '<path d="M8 3c0 6 8 6 8 12 0 3-1.5 5-4 6"/><path d="M16 3c0 6-8 6-8 12 0 3 1.5 5 4 6"/><path d="M9 8h6M9 16h6"/>',
+    heart: '<path d="M12 20s-7-4.6-7-9.3A3.9 3.9 0 0 1 12 8a3.9 3.9 0 0 1 7 2.7C19 15.4 12 20 12 20z"/>',
+    brain: '<path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-1 5.8V16a3 3 0 0 0 3 3h1V4z"/><path d="M15 4a3 3 0 0 1 3 3 3 3 0 0 1 1 5.8V16a3 3 0 0 1-3 3h-1V4z"/>',
+    lungs: '<path d="M12 4v9"/><path d="M9 9 6 12a4 4 0 0 0-1.4 3.1V18a2 2 0 0 0 2.8 1.8L10 19a2 2 0 0 0 1.3-1.9V11A2 2 0 0 0 9 9z"/><path d="M15 9l3 3a4 4 0 0 1 1.4 3.1V18a2 2 0 0 1-2.8 1.8L18 19a2 2 0 0 1-1.3-1.9V11A2 2 0 0 1 15 9z"/>',
+    drop: '<path d="M12 3.5c3 3.6 5.5 6.4 5.5 9.3A5.5 5.5 0 0 1 6.5 12.8C6.5 9.9 9 7.1 12 3.5z"/>',
+    apple: '<path d="M12 8c-3.5-1.6-6 1-6 4.3C6 16 8.7 20 11 20c.8 0 1.3-.4 2-.4s1.2.4 2 .4c2.3 0 5-4 5-7.7C20 9 17.5 6.4 14 8"/><path d="M12 8V5.5A2.5 2.5 0 0 1 14.5 3"/>',
+    kidney: '<path d="M14.6 4.4c-3.9-.8-7.6 1.6-8.4 5.3-.8 3.8 1.5 7.4 5.1 8.2 1.9.4 3.3-.7 3.3-2.5 0-1.3-.7-2.2-1.7-3.1-1-.9-1.5-1.9-1.5-3.1 0-2.1 1.2-3.9 3.2-4.8z"/>',
+    gland: '<path d="M12 6.6v10.8"/><path d="M12 9.6c-1.4-1.5-4.3-1.9-5.4.3-.9 1.8.2 4.4 2.1 5.4 1.6.8 3.3.1 3.3-1.7z"/><path d="M12 9.6c1.4-1.5 4.3-1.9 5.4.3.9 1.8-.2 4.4-2.1 5.4-1.6.8-3.3.1-3.3-1.7z"/>',
+    baby: '<circle cx="12" cy="9" r="3.1"/><path d="M6.4 20c0-3.1 2.5-5.6 5.6-5.6s5.6 2.5 5.6 5.6"/><path d="M9.5 6c.5-1.5 2.6-2 3.6-.6"/>',
+    gut: '<path d="M7.4 4.6v5.6a3 3 0 0 0 6 0V6.2a3 3 0 0 1 6 0v6.6a3.4 3.4 0 0 1-6.8 0"/>',
+    list: '<path d="M4 7h16M4 12h16M4 17h10"/>',
+    users: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M17 11a3 3 0 1 0 0-6"/><path d="M21 20c0-2.8-1.9-5.1-4.5-5.7"/>',
+    check: '<path d="m5 12.5 4.5 4.5L19 7"/>',
+    chev: '<path d="m9 5 7 7-7 7"/>'
+  };
+  var CS_ICON = {
+    genetics: 'dna', cardio: 'heart', neuro: 'brain', chest: 'lungs', nephro: 'kidney',
+    heme: 'drop', endo: 'gland', nutrition: 'apple', neonatology: 'baby', ge: 'gut'
+  };
+  function csIcon(k) {
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" ' +
+      'stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" aria-hidden="true" ' +
+      'focusable="false">' + (CS_PATH[k] || CS_PATH.list) + '</svg>';
+  }
+
   function readCS() {
     var d = {};
     try {
@@ -10737,47 +10824,58 @@ MQ.boot();
     return h;
   }
 
+  function csCaseRowHTML(c) {
+    var qs = csQuestions(c), n = qs.length, an = csAnswered(c);
+    var done = n > 0 && an >= n;
+    var cls = 'cs2-case' + (done ? ' is-done' : (an ? ' is-prog' : ''));
+    var ico = done ? 'check' : (an ? 'users' : 'list');
+    return '<button type="button" class="' + cls + '" data-go="' + csURL(c.id) + '"' +
+      ' data-cschap="' + esc(csChapterOf(c)) + '">' +
+      '<span class="cs2-cico" aria-hidden="true">' + csIcon(ico) + '</span>' +
+      '<span class="cs2-cbody"><span class="cs2-ctitle">' + esc(c.title) + '</span>' +
+      '<span class="cs2-cmeta">' + n + (n === 1 ? ' question' : ' questions') + ' \u00b7 ' + an + ' answered</span></span>' +
+      '<span class="cs2-cn">' + an + '/' + n + '</span></button>';
+  }
+
+  function csChapterHTML(ch, open) {
+    var n = csChapterCounts(ch.cases), pid = 'cs2-' + ch.id;
+    var h = '<section class="cs2-chap' + (open ? ' is-open' : '') + '">';
+    h += '<button type="button" class="cs2-chapbtn" data-eact="csacc" data-c="' + esc(ch.id) + '"' +
+      ' aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="' + pid + '">';
+    h += '<span class="cs2-ico" aria-hidden="true">' + csIcon(CS_ICON[ch.id] || 'list') + '</span>';
+    h += '<span class="cs2-id"><span class="cs2-kicker">Chapter ' + ch.n + '</span>' +
+      '<span class="cs2-line"><span class="cs2-cname">' + esc(ch.name) + '</span>' +
+      '<span class="cs2-ar cs2-ar-in" dir="rtl" lang="ar">' + esc(ch.ar) + '</span></span></span>';
+    h += '<span class="cs2-right">' +
+      (ch.ar ? '<span class="cs2-ar cs2-ar-out" dir="rtl" lang="ar">' + esc(ch.ar) + '</span>' : '') +
+      '<span class="cs2-pill">' + n.a + '/' + n.q + '</span>' +
+      '<span class="cs2-chev" aria-hidden="true">' + csIcon('chev') + '</span></span>';
+    h += '</button>';
+    h += '<div class="cs2-cases" id="' + pid + '"' + (open ? '' : ' hidden') + '>';
+    ch.cases.forEach(function (c) { h += csCaseRowHTML(c); });
+    h += '</div></section>';
+    return h;
+  }
+
   /* ---------------- the cases, by chapter ---------------- */
   function renderScenarios() {
     var h = crumbs([{ label: 'Paediatric', go: '#/end/paed' }, { label: 'Questions', go: '#/end/paed/questions' }, { label: 'Clinical scenarios' }]);
     var nq = 0;
     SCEN.forEach(function (c) { nq += (c.questions || []).length; });
-    h += '<h1>Clinical scenarios</h1>';
-    h += '<p class="hint" style="margin-top:-6px;margin-bottom:18px">' + SCEN.length + ' cases and ' + nq +
-      ' questions. Each case is one patient: read the story, then answer its questions one at a time. The story stays above every question.</p>';
+    var chs = csChapters();
+    csOpenDefaults(chs);
+    h += '<h1 class="cs2-sr">Clinical scenarios</h1>';
+    h += '<div class="cs2">';
+    h += '<p class="cs2-lead">' + SCEN.length + ' cases and ' + nq +
+      ' questions. Each case is one patient. Read the story, then answer its questions one at a time. ' +
+      'The story stays above every question.</p>';
     if (!SCEN.length) {
-      h += '<div class="panel"><p class="hint" style="margin:0">The cases did not come with this build of the module.</p></div>';
+      h += '<div class="panel"><p class="hint" style="margin:0">The cases did not come with this build of the module.</p></div></div>';
       return h;
     }
-    h += '<div class="cs-groups">';
-    var seen = {};
-    TOPICS.forEach(function (t, i) {
-      var list = SCEN.filter(function (c) { return csChapterOf(c) === t.id; });
-      if (!list.length) return;
-      seen[t.id] = 1;
-      h += '<div class="cs-group"><div class="cs-h"><span>Chapter ' + (i + 1) + ' · ' + esc(t.name) + '</span>' +
-        '<span dir="rtl" lang="ar">' + esc(t.ar) + '</span></div><div class="rv-list">';
-      list.forEach(function (c) {
-        var n = csQuestions(c).length, an = csAnswered(c);
-        h += '<button type="button" class="rv-row" data-go="' + csURL(c.id) + '">' +
-          '<span class="rv-t"><b>' + esc(c.title) + '</b><span>' + n + ' questions · ' + an + ' answered</span></span>' +
-          '<span class="rv-n">' + an + '/' + n + '</span></button>';
-      });
-      h += '</div></div>';
-    });
-    /* a case whose topic is not one of the ten still gets listed, not dropped */
-    var rest = SCEN.filter(function (c) { return !seen[csChapterOf(c)]; });
-    if (rest.length) {
-      h += '<div class="cs-group"><div class="cs-h"><span>More cases</span></div><div class="rv-list">';
-      rest.forEach(function (c) {
-        var n = csQuestions(c).length, an = csAnswered(c);
-        h += '<button type="button" class="rv-row" data-go="' + csURL(c.id) + '">' +
-          '<span class="rv-t"><b>' + esc(c.title) + '</b><span>' + n + ' questions · ' + an + ' answered</span></span>' +
-          '<span class="rv-n">' + an + '/' + n + '</span></button>';
-      });
-      h += '</div></div>';
-    }
-    h += '</div>';
+    h += '<div class="cs2-chaps">';
+    chs.forEach(function (ch) { h += csChapterHTML(ch, !!CS_CH.open[ch.id]); });
+    h += '</div></div>';
     h += '<div class="btn-row" style="margin-top:16px"><button class="btn btn-outline" data-go="#/end/paed/questions">Back</button></div>';
     return h;
   }
@@ -10849,6 +10947,32 @@ MQ.boot();
     if (!cid) return;
     CS_OPEN[cid] = !CS_OPEN[cid];
     try { MQ.render(); } catch (er) {}
+  }, true);
+
+  /* a chapter opens its own cases and closes them again; it never closes
+     another chapter he has opened */
+  document.addEventListener('click', function (e) {
+    var el = e.target && e.target.closest ? e.target.closest('[data-eact="csacc"]') : null;
+    if (!el) return;
+    var cid = el.getAttribute('data-c');
+    if (!cid) return;
+    if (!CS_CH.open) CS_CH.open = {};
+    if (CS_CH.open[cid]) delete CS_CH.open[cid]; else CS_CH.open[cid] = 1;
+    saveCSCH();
+    try { MQ.render(); } catch (er) {}
+  }, true);
+
+  /* opening a case is what marks its chapter as the one he is inside, so the
+     list opens there when he comes back. The case page itself is untouched. */
+  document.addEventListener('click', function (e) {
+    var el = e.target && e.target.closest ? e.target.closest('[data-cschap]') : null;
+    if (!el) return;
+    var ch = el.getAttribute('data-cschap');
+    if (!ch || CS_CH.last === ch) return;
+    CS_CH.last = ch;
+    if (!CS_CH.open) CS_CH.open = {};
+    CS_CH.open[ch] = 1;
+    saveCSCH();
   }, true);
 
   document.addEventListener('click', function (e) {
@@ -13728,6 +13852,16 @@ html[data-theme="dark"] .dd-val{color:#cfd9ea}
   function railSaveTicks(v) { try { localStorage.setItem('medquiz.endplan.days.v1', JSON.stringify(v)); } catch (e) {} }
   function railTargets() { try { return JSON.parse(localStorage.getItem('medquiz.endplan.targets.v1') || '{}') || {}; } catch (e) { return {}; } }
   function railSaveTargets(v) { try { localStorage.setItem('medquiz.endplan.targets.v1', JSON.stringify(v)); } catch (e) {} }
+  function clampPageTarget(value, fallback) {
+    var n = parseInt(value, 10);
+    if (!isFinite(n)) n = parseInt(fallback, 10);
+    if (!isFinite(n)) n = 1;
+    return Math.max(1, Math.min(80, n));
+  }
+  function pageTargetForDay(targets, dayIndex, plannedPages) {
+    var stored = Object.prototype.hasOwnProperty.call(targets, String(dayIndex)) ? parseInt(targets[dayIndex], 10) : NaN;
+    return isFinite(stored) && stored > 0 ? clampPageTarget(stored, plannedPages) : clampPageTarget(plannedPages, 1);
+  }
   function railPulls() { try { return JSON.parse(localStorage.getItem('medquiz.endplan.pull.v1') || '[]') || []; } catch (e) { return []; } }
   function railSavePulls(v) { try { localStorage.setItem('medquiz.endplan.pull.v1', JSON.stringify(v)); } catch (e) {} }
   function railLessonsOf(plan, i, pulls) {
@@ -13804,7 +13938,7 @@ html[data-theme="dark"] .dd-val{color:#cfd9ea}
       h += '<div class="pr-stop s1' + (stopOn(T,ls,d,'s1') ? ' on' : '') + '">' +
         '<button class="pr-dot" data-mptick="' + d.i + ':s1" data-mpkeys="' + tickKeys(ls,d,'s1').join(',') + '" aria-label="' + (stopOn(T,ls,d,'s1') ? 'Mark study not done' : 'Mark study done') + '">' + (stopOn(T,ls,d,'s1') ? '✓' : '1') + '</button>' +
         '<h3>Study' + (ls.length ? ' \u00b7 ' + ls.length + (ls.length === 1 ? ' lesson' : ' lessons') : '') + '</h3>';
-      var target = Number(TG[d.i] || 0) || pages;
+      var target = pageTargetForDay(TG, d.i, pages);
       var short = Math.max(0, target - pages);
       if (ls.length) {
         ls.forEach(function (l) {
@@ -13815,9 +13949,11 @@ html[data-theme="dark"] .dd-val{color:#cfd9ea}
         h += '<div class="pr-li muted">Nothing left here</div>';
       }
       h += '<div class="pr-tgt" role="group" aria-label="Pages you want to study today">' +
-        '<button class="pr-step" data-mppage="' + d.i + ':-5" aria-label="Fewer pages">\u2212</button>' +
-        '<button class="pr-num" data-mppage="' + d.i + ':reset" aria-label="Back to the pages the plan gives this day"><b>' + target + '</b><em>pages</em></button>' +
-        '<button class="pr-step" data-mppage="' + d.i + ':5" aria-label="More pages">+</button>' +
+        '<button type="button" class="pr-step" data-mppage="' + d.i + ':-5" data-mppage-base="' + pages + '" aria-label="Fewer pages">\u2212</button>' +
+        '<input type="number" class="pr-num-input" min="1" max="80" step="1" inputmode="numeric" pattern="[0-9]*" value="' + target + '" data-mppage-edit="' + d.i + '" data-mppage-base="' + pages + '" aria-label="Pages you want to study today">' +
+        '<span class="pr-num-unit" aria-hidden="true">pages</span>' +
+        '<button type="button" class="pr-reset" data-mppage="' + d.i + ':reset" aria-label="Back to the pages the plan gives this day" title="Back to planned pages">\u21ba</button>' +
+        '<button type="button" class="pr-step" data-mppage="' + d.i + ':5" data-mppage-base="' + pages + '" aria-label="More pages">+</button>' +
         '</div>';
       if (TG[d.i] !== undefined && target > 0) {
         var got = Math.min(pages, target);
@@ -13964,6 +14100,13 @@ html[data-theme="dark"] .dd-val{color:#cfd9ea}
     '.pr-num{border:0;background:transparent;font-family:inherit;display:flex;align-items:baseline;gap:4px;padding:0 8px;cursor:pointer;color:var(--navy)}' +
     '.pr-num b{font-family:var(--serif);font-size:1rem;font-weight:700}' +
     '.pr-num em{font-style:normal;font-size:.62rem;color:var(--muted);font-weight:700}' +
+    '.pr-num-input{width:48px;min-width:48px;height:26px;box-sizing:border-box;border:0;border-radius:8px;padding:2px 3px;text-align:center;background:#fff;color:var(--navy);font-family:var(--serif);font-size:.88rem;font-weight:700;font-variant-numeric:tabular-nums;outline:none}' +
+    '.pr-num-input:focus{box-shadow:0 0 0 2px rgba(47,111,208,.35)}' +
+    '.pr-num-input::-webkit-outer-spin-button,.pr-num-input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}' +
+    '.pr-num-input[type=number]{-moz-appearance:textfield}' +
+    '.pr-num-unit{font-size:.62rem;color:var(--muted);font-weight:700}' +
+    '.pr-reset{width:20px;height:24px;padding:0;border:0;background:transparent;color:var(--muted);font-family:inherit;font-size:.78rem;font-weight:700;cursor:pointer}' +
+    'html[data-theme="dark"] .pr-num-input{background:#101a29;color:#dfe8f7;border:1px solid var(--line)}' +
     '.pr-bar{width:100%;max-width:190px;height:4px;border-radius:99px;background:#e6ecf6;overflow:hidden;margin:7px 0 3px}' +
     '.pr-bar i{display:block;height:100%;background:var(--navy);opacity:.85}' +
     '.pr-cap{font-size:.64rem;color:var(--muted)}' +
@@ -14057,6 +14200,19 @@ html[data-theme="dark"] .dd-val{color:#cfd9ea}
           rerender(false);
         }
       }
+    }, true);
+
+    document.addEventListener('change', function (e) {
+      var input = e.target && e.target.closest ? e.target.closest('[data-mppage-edit]') : null;
+      if (!input) return;
+      var di = input.getAttribute('data-mppage-edit');
+      var raw = input.value;
+      var base = input.getAttribute('data-mppage-base');
+      var tg = railTargets();
+      if (raw === '') delete tg[di];
+      else tg[di] = clampPageTarget(raw, base);
+      railSaveTargets(tg);
+      setTimeout(function () { if (window.MQ && MQ.render) MQ.render(); }, 0);
     }, true);
 
     document.addEventListener('click', function (e) {
@@ -14205,10 +14361,15 @@ html[data-theme="dark"] .dd-val{color:#cfd9ea}
       e.preventDefault();
       var bits = pg.getAttribute('data-mppage').split(':');
       var di = bits[0], delta = bits[1];
-      var tg = {}; try { tg = JSON.parse(localStorage.getItem('medquiz.endplan.targets.v1') || '{}') || {}; } catch (err) {}
+      var tg = railTargets();
       if (delta === 'reset') delete tg[di];
-      else tg[di] = Math.max(0, (Number(tg[di]) || 0) + Number(delta));
-      try { localStorage.setItem('medquiz.endplan.targets.v1', JSON.stringify(tg)); } catch (err) {}
+      else {
+        var base = parseInt(pg.getAttribute('data-mppage-base'), 10);
+        if (!isFinite(base) || base < 1) base = 1;
+        var current = pageTargetForDay(tg, di, base);
+        tg[di] = clampPageTarget(current + Number(delta), base);
+      }
+      railSaveTargets(tg);
       if (window.MQ && MQ.render) MQ.render();
       return;
     }
@@ -14423,7 +14584,7 @@ html[data-theme="dark"] .dd-val{color:#cfd9ea}
    the question bank - and a paper or a room round in progress is never interrupted. */
 (function () {
   'use strict';
-  var BUILD = 'zms56-v91';
+  var BUILD = 'zms56-v92';
   var KEY = 'zms56.autotake';
   var busy = false, checking = false, btn = null;
 
@@ -15732,12 +15893,17 @@ html[data-theme="dark"] .dd-val{color:#cfd9ea}
       var hi=hero.querySelector('.mq-hero-hi');
       var sub=hero.querySelector('.mq-hero-sub');
       var tipTxt=tip?tip.textContent.trim():'';
-      var hiTxt=(hi?hi.innerHTML:'').trim();
-      if(hiTxt && !/<(b|em|strong)/i.test(hiTxt)) hiTxt=hiTxt.replace(/([A-Za-z][A-Za-z'\u2019.\-]*)\s*$/,'<em>$1</em>');
+      var hiTxt=(hi?hi.textContent:'').trim();
+      var savedHeroName='';
+      try{var savedHeroProfile=JSON.parse(localStorage.getItem('medquiz.me.v1')||'null');if(savedHeroProfile&&typeof savedHeroProfile.name==='string')savedHeroName=savedHeroProfile.name.trim().slice(0,24);}catch(e){}
       hero.setAttribute('data-r36','1');
       hero.classList.add('r36-hero2');
       var badge=el('div','r36-hbadge','ZMS 56 · question bank');
-      var h=el('h1','r36-htitle',hiTxt);
+      var h=el('h1','r36-htitle','');
+      if(savedHeroName && hiTxt.slice(-savedHeroName.length)===savedHeroName){
+        h.appendChild(document.createTextNode(hiTxt.slice(0,-savedHeroName.length)));
+        var nameMark=document.createElement('em'); nameMark.className='zms-name-accent'; nameMark.textContent=savedHeroName; h.appendChild(nameMark);
+      }else h.textContent=hiTxt;
       var hiWord=h.querySelector('b,strong,em');
       if(hiWord) hiWord.style.setProperty('color','#4f9bfb','important');
       var tones=el('div','r36-htones','<i></i><i></i><i></i>');
@@ -17678,6 +17844,9 @@ html[data-theme="dark"] .r36-sbar{background:rgba(255,255,255,.13)}
 html[data-theme="dark"] .zms-greet .r36-htitle,
 html[data-theme="dark"] .zms-greet .r36-htitle b,
 html[data-theme="dark"] .zms-greet .r36-htitle em{color:#eaf1fb!important}
+.mq-hi .zms-name-accent{color:#4f9bfb!important}
+.zms-greet .r36-htitle em.zms-name-accent{color:#4f9bfb!important}
+html[data-theme="dark"] .zms-greet .r36-htitle em.zms-name-accent{color:#4f9bfb!important}
 
 
 /* the closing line and footer now sit under the last card, so the tab-bar
@@ -17769,6 +17938,178 @@ html[data-theme="dark"] .zms-modcard .r36-sfoot b{color:#9dc0f5}
 .zms-modcard .r36-sbar i{background:#2f6fd0}
 html[data-theme="dark"] .zms-modcard .r36-sbar i{background:#5b8fd8}
 
+</style>
+<style id="mq-cs2-css">
+/* ============================================================
+   Clinical scenarios — restyle
+   The chapter accordion on the case list. The case page and the question
+   screen are the live ones and are not styled here.
+   Everything is scoped under .cs2 so nothing else on the site moves.
+   Paste as its own <style> block, after <style id="mq-cs-css">.
+   ============================================================ */
+
+.cs2{
+  --cs2-blue:#2f6fd0; --cs2-blue-d:#1b4c93;
+  --cs2-ink:#0f244d;  --cs2-sub:#6b7c99;
+  --cs2-edge:#dfe8f6; --cs2-edge-2:#e2eaf6;
+  --cs2-card:#ffffff;
+  --cs2-n1:#12305f;   --cs2-n2:#0d2350;  --cs2-n3:#081733;
+  --cs2-on-navy:#e6eeff;
+  --cs2-mint:#eefaf2; --cs2-mint-2:#e2f5e9; --cs2-mint-edge:#cdeada;
+  --cs2-tint:#eef4ff; --cs2-tint-edge:#dbe7f8;
+  display:flex; flex-direction:column; gap:16px;
+}
+html[data-theme="dark"] .cs2{
+  --cs2-ink:#e8eef8;  --cs2-sub:#a3b3cc;
+  --cs2-edge:#26324a; --cs2-edge-2:#26324a;
+  --cs2-card:#141d2d;
+  --cs2-n1:#183761;   --cs2-n2:#122a53;  --cs2-n3:#0b1730;
+  --cs2-on-navy:#e2ecff;
+  --cs2-mint:#13291d; --cs2-mint-2:#112419; --cs2-mint-edge:#254432;
+  --cs2-tint:#1b2a42; --cs2-tint-edge:#2b3a55;
+}
+
+.cs2-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
+  clip:rect(0 0 0 0);white-space:nowrap;border:0}
+
+.cs2-lead{font-size:.94rem;line-height:1.62;color:#46587a;margin:0}
+html[data-theme="dark"] .cs2-lead{color:#a9b8d0}
+
+/* ---------------- chapter list ---------------- */
+.cs2-chaps{display:flex;flex-direction:column;gap:14px}
+.cs2-chap{display:flex;flex-direction:column;gap:10px;margin:0}
+
+.cs2-chapbtn{
+  position:relative; display:grid; grid-template-columns:46px minmax(0,1fr) auto;
+  align-items:center; column-gap:12px; row-gap:0;
+  width:100%; text-align:start; font:inherit; color:inherit; cursor:pointer;
+  padding:11px 13px; border-radius:20px; overflow:hidden;
+  border:1px solid var(--cs2-edge);
+  background:linear-gradient(180deg,#ffffff 0%,#eef4fd 100%);
+  box-shadow:0 1px 2px rgba(15,36,77,.05),0 8px 20px rgba(15,36,77,.07);
+  transition:box-shadow .16s ease,border-color .16s ease,transform .12s ease;
+}
+.cs2-chapbtn:hover{border-color:#c6d8ef}
+.cs2-chapbtn:active{transform:translateY(1px)}
+html[data-theme="dark"] .cs2-chapbtn{
+  background:linear-gradient(180deg,#182236 0%,#141d2d 100%);
+  box-shadow:0 1px 2px rgba(0,0,0,.35),0 8px 20px rgba(0,0,0,.28);
+}
+html[data-theme="dark"] .cs2-chapbtn:hover{border-color:#33456a}
+
+.cs2-chap.is-open .cs2-chapbtn{
+  grid-template-rows:auto auto;
+  border-color:rgba(150,185,255,.26);
+  background:linear-gradient(158deg,var(--cs2-n1) 0%,var(--cs2-n2) 46%,var(--cs2-n3) 100%);
+  box-shadow:0 10px 26px rgba(9,26,58,.30),inset 0 1px 0 rgba(255,255,255,.16);
+}
+.cs2-chap.is-open .cs2-chapbtn::after{
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:radial-gradient(120% 90% at 16% -30%,rgba(255,255,255,.17),rgba(255,255,255,0) 62%);
+}
+
+.cs2-ico{
+  grid-column:1; grid-row:1; width:46px; height:46px; border-radius:14px;
+  display:grid; place-items:center; color:var(--cs2-blue-d);
+  background:linear-gradient(160deg,#eef5ff 0%,#dbe8fb 100%);
+  border:1px solid #d6e4f8; box-shadow:inset 0 1px 0 #fff;
+}
+.cs2-ico svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;
+  stroke-linecap:round;stroke-linejoin:round}
+.cs2-chap.is-open .cs2-ico{
+  grid-row:1 / 3; color:#e8f0ff;
+  background:linear-gradient(160deg,rgba(255,255,255,.22),rgba(255,255,255,.06));
+  border-color:rgba(190,215,255,.30);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28);
+}
+html[data-theme="dark"] .cs2-ico{background:linear-gradient(160deg,#1d3255,#172a48);
+  border-color:#2c4468;color:#8fb8f5}
+
+.cs2-id{grid-column:2;grid-row:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+.cs2-chap.is-open .cs2-id{grid-row:1 / 3}
+.cs2-kicker{font-size:.62rem;font-weight:800;letter-spacing:.16em;text-transform:uppercase;
+  color:#8194b2;line-height:1.4}
+/* the name never breaks inside a word: the longest chapter name is one word,
+   and "CARDIOVASCU/LAR" is not a chapter */
+.cs2-line{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;min-width:0}
+.cs2-cname{font-family:var(--serif);font-size:.96rem;font-weight:700;line-height:1.2;
+  color:var(--cs2-ink);word-break:normal;overflow-wrap:normal;hyphens:none;min-width:0}
+.cs2-chap.is-open .cs2-kicker{color:#a8c2ea}
+.cs2-chap.is-open .cs2-cname{font-size:1.3rem;color:#fff}
+html[data-theme="dark"] .cs2-kicker{color:#8b9cb8}
+
+.cs2-right{grid-column:3;grid-row:1;display:flex;align-items:center;gap:8px;justify-self:end}
+.cs2-chap.is-open .cs2-right{grid-row:1 / 3;flex-direction:column;align-items:flex-end;
+  gap:4px;align-self:center}
+
+.cs2-ar{font-family:"SF Arabic","Geeza Pro","Noto Naskh Arabic","Amiri","Segoe UI",Tahoma,serif;
+  white-space:nowrap}
+/* closed: the Arabic sits beside the name, where the long labels have room */
+.cs2-ar-in{font-size:.84rem;font-weight:600;color:#6f83a3;order:2;margin-left:auto}
+html[data-theme="dark"] .cs2-ar-in{color:#8b9cb8}
+/* open: the navy card carries it on the right, as in the reference */
+.cs2-ar-out{display:none;order:3;font-size:.9rem;line-height:1.35;font-weight:600;color:var(--cs2-on-navy)}
+.cs2-chap.is-open .cs2-ar-in{display:none}
+.cs2-chap.is-open .cs2-ar-out{display:inline;order:2}
+
+.cs2-pill{order:1;font-size:.76rem;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.5;
+  padding:1px 9px;border-radius:999px;white-space:nowrap;
+  background:var(--cs2-tint);border:1px solid var(--cs2-tint-edge);color:var(--cs2-ink)}
+.cs2-chap.is-open .cs2-pill{order:3;color:#fff;background:rgba(255,255,255,.13);
+  border-color:rgba(190,215,255,.30)}
+
+.cs2-chev{order:2;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;
+  flex:none;color:var(--cs2-blue-d);background:#fff;border:1px solid #dbe6f6}
+.cs2-chev svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.2;
+  stroke-linecap:round;stroke-linejoin:round;transition:transform .18s ease}
+.cs2-chap.is-open .cs2-chev{order:1;color:#eaf1ff;background:rgba(255,255,255,.12);
+  border-color:rgba(190,215,255,.34)}
+.cs2-chap.is-open .cs2-chev svg{transform:rotate(90deg)}
+html[data-theme="dark"] .cs2-chev{background:#1b2a42;border-color:#2b3a55;color:#8fb8f5}
+
+/* ---------------- the cases under a chapter ---------------- */
+.cs2-cases{display:flex;flex-direction:column;gap:10px;padding:0 2px}
+.cs2-cases[hidden]{display:none}
+
+.cs2-case{
+  display:grid; grid-template-columns:34px minmax(0,1fr) auto; align-items:center;
+  column-gap:11px; width:100%; text-align:start; font:inherit; color:inherit;
+  cursor:pointer; padding:10px 11px; border-radius:16px;
+  background:var(--cs2-card); border:1px solid var(--cs2-edge-2);
+  box-shadow:0 1px 2px rgba(15,36,77,.04),0 6px 16px rgba(15,36,77,.05);
+  transition:border-color .14s ease,box-shadow .14s ease,transform .12s ease;
+}
+.cs2-case:hover{border-color:#c6d8ef;box-shadow:0 2px 4px rgba(15,36,77,.05),0 10px 22px rgba(15,36,77,.08)}
+.cs2-case:active{transform:translateY(1px)}
+html[data-theme="dark"] .cs2-case{box-shadow:0 1px 2px rgba(0,0,0,.35),0 6px 16px rgba(0,0,0,.25)}
+html[data-theme="dark"] .cs2-case:hover{border-color:#33456a}
+
+.cs2-cico{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;
+  color:#5c7fb4;background:linear-gradient(160deg,#f2f7ff 0%,#e4eefc 100%);
+  border:1px solid #dfe9f8}
+.cs2-cico svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;
+  stroke-linecap:round;stroke-linejoin:round}
+html[data-theme="dark"] .cs2-cico{background:linear-gradient(160deg,#1c2b44,#17243a);
+  border-color:#2b3a55;color:#8fb8f5}
+
+.cs2-case.is-prog{background:linear-gradient(180deg,var(--cs2-mint) 0%,var(--cs2-mint-2) 100%);
+  border-color:var(--cs2-mint-edge)}
+.cs2-case.is-prog .cs2-cico{color:#1a7f4b;
+  background:linear-gradient(160deg,#f4fdf7 0%,#e4f6ec 100%);border-color:var(--cs2-mint-edge)}
+.cs2-case.is-done .cs2-cico{color:#1a7f4b;
+  background:linear-gradient(160deg,#f4fdf7 0%,#e4f6ec 100%);border-color:var(--cs2-mint-edge)}
+
+.cs2-cbody{display:flex;flex-direction:column;gap:2px;min-width:0}
+.cs2-ctitle{font-family:var(--serif);font-size:1rem;font-weight:700;line-height:1.28;
+  color:var(--cs2-ink);overflow-wrap:break-word}
+.cs2-cmeta{font-size:.78rem;color:var(--cs2-sub);font-variant-numeric:tabular-nums}
+.cs2-cn{font-size:.78rem;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.5;
+  padding:2px 9px;border-radius:999px;white-space:nowrap;justify-self:end;
+  background:var(--cs2-tint);border:1px solid var(--cs2-tint-edge);color:var(--cs2-ink)}
+
+@media (prefers-reduced-motion:reduce){
+  .cs2-chapbtn,.cs2-case,.cs2-chev svg{transition:none}
+}
 </style>
 <script id="zms-skin-js">
 /* ==========================================================================
